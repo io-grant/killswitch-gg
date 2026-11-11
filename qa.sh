@@ -12,7 +12,12 @@ ok(){ printf '  ok   %s\n' "$1"; PASS=$((PASS+1)); }
 bad(){ printf '  FAIL %s\n' "$1"; FAIL=$((FAIL+1)); }
 
 echo "=== 1. routes ==="
-for p in "" status leaderboard events status.html leaderboard.html 404.html robots.txt sitemap.xml favicon.ico; do
+# (ranked/bot/manual checks dropped on this branch: Ranked is HELD by Grant, 2026-11-11)
+# undeployed and 404ed for weeks (2026-11-11): nothing probed it. -L follows the
+# /bot and /manual 302s, so every path below must end at a 200.
+for p in "" status leaderboard events appeal \
+         status.html leaderboard.html events.html appeal.html \
+         404.html robots.txt sitemap.xml favicon.ico; do
   code=$(curl -sL -o /dev/null -w '%{http_code}' -m 20 "$BASE/$p")
   [ "$code" = 200 ] && ok "/$p ($code)" || bad "/$p ($code)"
 done
@@ -21,7 +26,8 @@ code=$(curl -s -o /dev/null -w '%{http_code}' -m 20 "$BASE/definitely-not-a-page
 
 echo "=== 2. assets ==="
 for a in style.css app.js img/og.png img/favicon.svg img/apple-touch-icon.png \
-         img/rust-banner-wide.png img/cs2-banner.png img/mc-banner.png img/rust-header.png img/mc-hero.svg; do
+         img/rust-banner-wide.png img/cs2-banner.png img/mc-banner.png img/rust-header.png img/mc-hero.svg \
+         img/surf-banner.png img/discord-icon.png; do
   read -r code type < <(curl -s -o /dev/null -w '%{http_code} %{content_type}' -m 20 "$BASE/$a")
   [ "$code" = 200 ] && ok "$a ($type)" || bad "$a ($code)"
 done
@@ -29,17 +35,21 @@ done
 # The second grep drops ANY url with a scheme, not just http/mailto. The site ships
 # steam://connect/... launch links; curl-ing those as relative paths returns 404 and
 # reads as a broken internal link when nothing is broken.
+# The link loop used to be the tail of a pipeline, so ok()/bad() ran in a subshell
+# and every broken internal link printed FAIL while the summary still said 0 failed.
+# Stage the list in a file so the counters are the parent shell's.
 echo "=== 3. internal links resolve ==="
-for page in "" status leaderboard; do
+for page in "" status leaderboard events appeal; do
   curl -s -m 20 "$BASE/$page" -o "$TMP/p.html"
   grep -oE 'href="[^"#][^"]*"' "$TMP/p.html" | sed 's/href="//; s/"$//' \
     | grep -vE '^(https?:|mailto:|//)' \
     | grep -vE '^[a-z][a-z0-9+.-]*:' \
-    | sort -u | while read -r l; do
-      u="$BASE/${l#/}"
-      code=$(curl -sL -o /dev/null -w '%{http_code}' -m 20 "$u")
-      [ "$code" = 200 ] && echo "  ok   [/$page] $l" || echo "  FAIL [/$page] $l ($code)"
-    done
+    | sort -u > "$TMP/links.txt"
+  while read -r l; do
+    u="$BASE/${l#/}"
+    code=$(curl -sL -o /dev/null -w '%{http_code}' -m 20 "$u")
+    [ "$code" = 200 ] && ok "[/$page] $l" || bad "[/$page] $l ($code)"
+  done < "$TMP/links.txt"
 done
 
 echo "=== 4. external links ==="
