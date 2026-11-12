@@ -231,7 +231,7 @@ const MAP_API = 'https://status.superfucked.xyz/api/map';
       ['MONUMENTS', d.totalMonuments ?? '—'], ['WIPED', 'Thursdays 16:00 CT'],
     ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('') +
       (top.length ? `<dt>NOTABLE</dt><dd style="grid-column: span 3">${top.map(m => `${m.type}${m.count > 1 ? ' ×' + m.count : ''}`).join(' · ')}</dd>` : '');
-    if (!d.imageUrl) { msg.innerHTML = d.pending ? '&gt; map generating — it lands a few minutes after a wipe' : `&gt; ${d.error || 'map unavailable'}`; return; }
+    if (!d.imageUrl) { msg.innerHTML = d.pending ? '&gt; map image not available for this seed yet' : `&gt; ${d.error || 'map unavailable'}`; return; }
     img.onload = () => { natural = img.naturalWidth; loaded = true; msg.hidden = true; view.hidden = false; tools.hidden = false; fit(); };
     img.onerror = () => { msg.innerHTML = '&gt; map image failed to load'; };
     img.src = d.imageUrl;
