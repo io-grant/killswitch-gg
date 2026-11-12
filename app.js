@@ -61,39 +61,126 @@ function generateEventCards() {
 generateEventCards();
 
 // ── Live status ────────────────────────────────────────────────────────────
-function badge(id, online) { const el = document.getElementById(id); if (!el) return; el.textContent = online ? 'ONLINE' : 'OFFLINE'; el.className = 'status-badge ' + (online ? 'online' : 'offline'); }
-function dot(id, online) { const el = document.getElementById(id); if (el) el.className = 's-dot ' + (online ? 'online' : 'offline'); }
+// The status API answers about 9 times in 10, so the poller is built for the tenth:
+// a hard timeout, one retry, and three honest states — live, stale (we have older
+// numbers and say how old), unknown (we have never had an answer, so we show none).
+const REFRESH_MS = 60000, FETCH_TIMEOUT_MS = 6000, RETRY_DELAY_MS = 1500;
+// key → [boot-line name, slot count]. 'mc' is 'minecraft' in the boot lines.
+const STATUS_ROWS = [['rust', 'rust', SLOTS.rust], ['cs2', 'cs2', SLOTS.cs2], ['mc', 'minecraft', SLOTS.mc], ['surf', 'surf', SLOTS.surf]];
+function badge(id, state) { const el = document.getElementById(id); if (!el) return; const s = state === true ? 'online' : state === false ? 'offline' : state; el.textContent = s.toUpperCase(); el.className = 'status-badge ' + s; }
 function text(id, v) { const el = document.getElementById(id); if (el) el.textContent = v; }
+// One server, everywhere it appears: hero row, server card, status table, boot line.
+// `s` undefined means the API did not mention this server, which is UNKNOWN, not OFFLINE.
+function paintServer(key, name, s, fallbackMax) {
+  const known = !!s, online = !!(s && s.online);
+  const max = (s && s.max_players) || fallbackMax;
+  const players = known ? (s.players ?? 0) : null;
+  const count = known ? `${players} / ${max}` : `— / ${max}`;
+  text('hw-' + key, count);
+  const d = document.getElementById('hw-' + key + '-dot');
+  if (d) d.className = known ? 's-dot ' + (online ? 'online' : 'offline') : 's-dot';
+  badge(key + '-badge', known ? online : 'unknown'); text(key + '-players', count + ' players');
+  badge('st-' + key + '-badge', known ? online : 'unknown'); text('st-' + key + '-players', count);
+  const bl = document.getElementById('boot-' + key);
+  const mark = !known ? '?' : online ? `ok (${players}/${max})` : 'down';
+  // 13, not 14: the leader has to match the dots shipped in index.html, or the line
+  // jiggles one character sideways the moment the first answer lands.
+  if (bl) bl.innerHTML = `&gt; ${name} ${'.'.repeat(Math.max(2, 13 - name.length))} ${mark}`;
+  return { ...(s || {}), max, players };
+}
 function applyStatus(data) {
-  const rust = data.rust || {}, cs2 = data.cs2 || {}, surf = data.cs2_surf || {}, mc = data.minecraft_blockhead || {};
-  const rustMax = rust.max_players || SLOTS.rust, cs2Max = cs2.max_players || SLOTS.cs2, surfMax = surf.max_players || SLOTS.surf, mcMax = mc.max_players || SLOTS.mc;
-  text('hw-rust', `${rust.players ?? 0} / ${rustMax}`); dot('hw-rust-dot', !!rust.online);
-  text('hw-cs2', `${cs2.players ?? 0} / ${cs2Max}`); dot('hw-cs2-dot', !!cs2.online);
-  text('hw-mc', `${mc.players ?? 0} / ${mcMax}`); dot('hw-mc-dot', !!mc.online);
-  text('hw-surf', `${surf.players ?? 0} / ${surfMax}`); dot('hw-surf-dot', !!surf.online);
-  badge('rust-badge', !!rust.online); text('rust-players', `${rust.players ?? 0} / ${rustMax} players`);
-  badge('cs2-badge', !!cs2.online); text('cs2-players', `${cs2.players ?? 0} / ${cs2Max} players`);
-  badge('mc-badge', !!mc.online); text('mc-players', `${mc.players ?? 0} / ${mcMax} players`);
-  badge('surf-badge', !!surf.online); text('surf-players', `${surf.players ?? 0} / ${surfMax} players`);
-  badge('st-rust-badge', !!rust.online); text('st-rust-players', `${rust.players ?? 0} / ${rustMax}`);
-  badge('st-cs2-badge', !!cs2.online); text('st-cs2-players', `${cs2.players ?? 0} / ${cs2Max}`);
-  badge('st-mc-badge', !!mc.online); text('st-mc-players', `${mc.players ?? 0} / ${mcMax}`);
-  badge('st-surf-badge', !!surf.online); text('st-surf-players', `${surf.players ?? 0} / ${surfMax}`);
-  if (rust.map) text('st-rust-event', `${rust.map} · wipes Thu 16:00 CT`);
-  if (cs2.map) text('st-cs2-event', `now playing ${cs2.map}`);
-  if (surf.map) text('st-surf-event', `now playing ${surf.map}`);
-  text('last-updated', `last updated ${new Date().toLocaleTimeString()}`);
-  // live boot lines + tab title
-  const b = (id, name, s, max) => { const el = document.getElementById(id); if (!el) return; const dots = '.'.repeat(Math.max(2, 14 - name.length)); el.innerHTML = `&gt; ${name} ${dots} ${s.online ? `ok (${s.players ?? 0}/${max})` : 'down'}`; };
-  b('boot-rust', 'rust', rust, rustMax); b('boot-cs2', 'cs2', cs2, cs2Max); b('boot-mc', 'minecraft', mc, mcMax); b('boot-surf', 'surf', surf, surfMax);
-  window.__status = { rust: { ...rust, max: rustMax }, cs2: { ...cs2, max: cs2Max }, surf: { ...surf, max: surfMax }, mc: { ...mc, max: mcMax } };
-  document.title = `KILLSWITCH.GG · ${rust.players ?? 0}/${rustMax} · ${cs2.players ?? 0}/${cs2Max} · ${surf.players ?? 0}/${surfMax} · ${mc.players ?? 0}/${mcMax}`;
+  const src = { rust: data.rust, cs2: data.cs2, mc: data.minecraft_blockhead, surf: data.cs2_surf };
+  const st = {};
+  STATUS_ROWS.forEach(([key, name, fallbackMax]) => { st[key] = paintServer(key, name, src[key], fallbackMax); });
+  if (st.rust.map) text('st-rust-event', `${st.rust.map} · wipes Thu 16:00 CT`);
+  if (st.cs2.map) text('st-cs2-event', `now playing ${st.cs2.map}`);
+  if (st.surf.map) text('st-surf-event', `now playing ${st.surf.map}`);
+  // the "last updated" line belongs to setStatusState — the one place that knows how old this is
+  window.__status = st;
+  const tab = k => st[k].players === null ? '—' : `${st[k].players}/${st[k].max}`;
+  document.title = `KILLSWITCH.GG · ${tab('rust')} · ${tab('cs2')} · ${tab('surf')} · ${tab('mc')}`;
+}
+// A payload is only usable if at least one server block is an object. A 200 with
+// an error string in it must count as a failure, not as "every server offline".
+function usableStatus(d) {
+  return !!d && typeof d === 'object' &&
+    ['rust', 'cs2', 'cs2_surf', 'minecraft_blockhead'].some(k => d[k] && typeof d[k] === 'object');
+}
+function fmtAge(ms) {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 90) return `${s}s`;
+  const m = Math.round(s / 60);
+  return m < 120 ? `${m}m` : `${Math.round(m / 60)}h`;
+}
+function setHead(t) { const el = document.getElementById('hw-head'); if (el) el.textContent = t; }
+function setNote(t) { const el = document.getElementById('hw-note'); if (!el) return; el.textContent = t; el.hidden = !t; }
+// Never invent a number: with no answer ever, the counts read "—" and the badges read UNKNOWN,
+// which is not the same claim as OFFLINE.
+function paintUnknown() {
+  STATUS_ROWS.forEach(([key, name, max]) => paintServer(key, name, undefined, max));
+  document.title = 'KILLSWITCH.GG';
+}
+let statusData = null, statusAt = 0, statusState = 'init', statusInFlight = false;
+function paintAge() {
+  const age = fmtAge(Date.now() - statusAt);
+  setHead(`LIVE STATUS · LAST SEEN ${age} AGO`);
+  setNote(`> these numbers are ${age} old. status API not answering, retrying.`);
+  text('last-updated', `last seen ${new Date(statusAt).toLocaleTimeString()} · ${age} old, API not answering`);
+}
+function setStatusState(next) {
+  statusState = next;
+  const widget = document.getElementById('hero-widget');
+  if (next === 'live') {
+    applyStatus(statusData);
+    if (widget) widget.classList.remove('stale');
+    setHead(`LIVE STATUS · REFRESH ${REFRESH_MS / 1000}s`);
+    setNote('');
+    text('last-updated', `last updated ${new Date(statusAt).toLocaleTimeString()}`);
+  } else if (next === 'stale') {
+    if (widget) widget.classList.add('stale');
+    paintAge();
+  } else {
+    if (widget) widget.classList.add('stale');
+    setHead('LIVE STATUS · NO ANSWER YET');
+    setNote('> status API not answering. retrying every minute.');
+    text('last-updated', 'status API not answering — no player numbers to show');
+    paintUnknown();
+  }
+}
+const sleep = ms => new Promise(res => setTimeout(res, ms));
+async function fetchStatusOnce() {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const r = await fetch(STATUS_API, { cache: 'no-store', signal: ctl.signal });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    if (!usableStatus(d)) throw new Error('unusable payload');
+    return d;
+  } finally { clearTimeout(timer); }
 }
 async function fetchStatus() {
-  try { const r = await fetch(STATUS_API, { cache: 'no-store' }); if (!r.ok) throw new Error(r.status); applyStatus(await r.json()); }
-  catch (e) { text('last-updated', 'status API unreachable, retrying'); }
+  if (statusInFlight) return;  // a slow answer must not stack, or paint older data over newer
+  statusInFlight = true;
+  try {
+    let d;
+    try { d = await fetchStatusOnce(); }
+    catch (e) { await sleep(RETRY_DELAY_MS); d = await fetchStatusOnce(); }  // retry once before calling it down
+    statusData = d; statusAt = Date.now();
+    setStatusState('live');
+  } catch (e) {
+    setStatusState(statusData ? 'stale' : 'unknown');
+  } finally { statusInFlight = false; }
 }
-fetchStatus(); setInterval(fetchStatus, 30000);
+// Only the homepage has somewhere to put these numbers; the other pages used to poll for nothing.
+if (document.getElementById('hw-rust')) {
+  fetchStatus();
+  setInterval(() => { if (document.visibilityState !== 'hidden') fetchStatus(); }, REFRESH_MS);
+  setInterval(() => { if (statusState === 'stale') paintAge(); }, 10000);  // keep "2m old" from freezing at 2m
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && Date.now() - statusAt >= REFRESH_MS) fetchStatus();
+  });
+}
 
 // ── Hold to copy ───────────────────────────────────────────────────────────
 // Press and hold for 600 ms; the fill completes and the value is copied. Releasing early cancels.
@@ -160,7 +247,7 @@ function tprint(html) { const d = document.createElement('div'); d.innerHTML = h
 const CONNECT = { rust: 'client.connect rust.superfucked.xyz:28015', cs2: 'connect cs2.superfucked.xyz', surf: 'connect surf.superfucked.xyz:27016', minecraft: 'superfucked.xyz', mc: 'superfucked.xyz' };
 const COMMANDS = {
   help: () => tprint('commands: <b>status</b> · <b>connect rust|cs2|surf|mc</b> · <b>wipe</b> · <b>rank</b> · <b>pack</b> · <b>discord</b> · <b>clear</b> · <b>exit</b>'),
-  status: () => { const s = window.__status; if (!s) return tprint('status not loaded yet'); ['rust', 'cs2', 'surf', 'mc'].forEach(k => tprint(`${k.padEnd(9, '.')} ${s[k].online ? 'ONLINE ' : 'OFFLINE'} ${s[k].players ?? 0}/${s[k].max}${s[k].map ? ' · ' + s[k].map : ''}`)); },
+  status: () => { const s = window.__status; if (!s) return tprint('status not loaded yet'); ['rust', 'cs2', 'surf', 'mc'].forEach(k => tprint(`${k.padEnd(9, '.')} ${s[k].players === null ? 'UNKNOWN' : s[k].online ? 'ONLINE ' : 'OFFLINE'} ${s[k].players === null ? '—' : s[k].players}/${s[k].max}${s[k].map ? ' · ' + s[k].map : ''}`)); },
   connect: (arg) => { const v = CONNECT[(arg || '').toLowerCase()]; if (!v) return tprint('usage: connect rust | cs2 | surf | mc'); copyText(v).then(() => tprint(`copied: <b>${v}</b>`)).catch(() => tprint(`connect string: <b>${v}</b>`)); },
   wipe: () => { const t = nextWipe(); if (!t) return; const ms = t.getTime() - Date.now(); tprint(`next rust wipe in <b>${Math.floor(ms / 86400000)}d ${Math.floor(ms % 86400000 / 3600000)}h ${Math.floor(ms % 3600000 / 60000)}m</b> (${t.toLocaleString()})`); },
   rank: () => { location.href = '/leaderboard'; },

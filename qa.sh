@@ -102,6 +102,17 @@ render "$BASE/" home > "$TMP/r-home.html"
 for pat in 'id="event-list"><div class="event-card"' 'FIG. 5.0' 'SEED [0-9]' 'ok (' 'class="status-badge online"' 'map-img'; do
   grep -q "$pat" "$TMP/r-home.html" && ok "home renders: $pat" || bad "home missing: $pat"
 done
+# The shipped markup must not assert a server is "ok" before anything is fetched:
+# when the status API is in its ~10% (or just slow), that text is all a visitor gets.
+raw=$(curl -s -m 20 "$BASE/")
+printf '%s' "$raw" | grep -qE '&gt; (rust|cs2|minecraft|surf) \.+ ok' \
+  && bad "index.html hardcodes a boot line as 'ok' before any fetch" \
+  || ok "index.html ships no pre-fetch 'ok' boot line"
+printf '%s' "$raw" | grep -q 'LIVE STATUS · REFRESH 60s' \
+  && ok "hero widget advertises the refresh rate it uses" \
+  || bad "hero widget refresh label missing or out of step with app.js"
+curl -s -m 20 "$BASE/app.js" | grep -q 'REFRESH_MS = 60000' \
+  && ok "app.js polls the status API at 60s" || bad "app.js poll interval is not 60s"
 render "$BASE/status" st > "$TMP/r-status.html"
 grep -qE 'players' "$TMP/r-status.html" && grep -q 'ONLINE' "$TMP/r-status.html" && ok "status page shows live players" || bad "status page not populated"
 render "$BASE/leaderboard" lb > "$TMP/r-lb.html"

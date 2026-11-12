@@ -107,6 +107,9 @@ code { font-family: var(--mono); }
 .s-name { font-weight: 700; }
 .s-players, .s-addr { font-size: 0.78rem; }
 .s-addr { text-align: right; color: var(--ink-muted); word-break: break-all; font-size: 0.72rem; }
+/* Stale/unknown: the pulse stops, because nothing is arriving. */
+.status-widget.stale .pulse-dot { animation: none; background: var(--dim-2); }
+.hw-note { font-size: 0.72rem; line-height: 1.5; color: var(--ink-muted); padding: 10px 16px; border-top: 1px solid var(--blue); }
 
 /* Countdown */
 .wipe-countdown { margin-top: 30px; }
@@ -133,6 +136,8 @@ code { font-family: var(--mono); }
 .status-badge { font-size: 0.68rem; padding: 3px 7px; border: 1px solid var(--blue); white-space: nowrap; }
 .status-badge.online { background: var(--blue); color: var(--white); }
 .status-badge.offline { background: var(--white); color: var(--blue); }
+/* UNKNOWN is not OFFLINE: dashed means we could not ask, not that it is down. */
+.status-badge.unknown { background: var(--white); color: var(--ink-muted); border-style: dashed; }
 .server-players { font-size: 0.85rem; }
 .server-details { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 0.8rem; line-height: 1.55; }
 .server-details li { padding-left: 2.2em; position: relative; counter-increment: line; }
@@ -191,6 +196,7 @@ code { font-family: var(--mono); }
 .band-blue .status-badge { border-color: var(--white); }
 .band-blue .status-badge.online { background: var(--white); color: var(--blue); }
 .band-blue .status-badge.offline { background: var(--blue); color: var(--white); }
+.band-blue .status-badge.unknown { background: var(--blue); color: var(--dim); border-style: dashed; }
 .game-tag { display: inline-block; font-size: 0.65rem; padding: 2px 6px; border: 1px solid currentColor; margin-right: 8px; }
 @media (max-width: 760px) { .status-table-head { display: none; } .status-table-row { grid-template-columns: 1fr 1fr; } }
 

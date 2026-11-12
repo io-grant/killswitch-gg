@@ -68,16 +68,16 @@
         <a href="#events" class="btn-outline">[4] Next wipe</a>
       </div>
       <div class="boot" aria-hidden="true">
-        <div id="boot-rust">&gt; rust ......... ok</div>
-        <div id="boot-cs2">&gt; cs2 .......... ok</div>
-        <div id="boot-mc">&gt; minecraft .... ok</div>
-        <div id="boot-surf">&gt; surf ......... ok</div>
+        <div id="boot-rust">&gt; rust ......... ?</div>
+        <div id="boot-cs2">&gt; cs2 .......... ?</div>
+        <div id="boot-mc">&gt; minecraft .... ?</div>
+        <div id="boot-surf">&gt; surf ......... ?</div>
         <div>&gt; ready. type <b>/</b> for terminal <span class="cursor"></span></div>
       </div>
     </div>
     <div>
       <div class="status-widget" id="hero-widget">
-        <div class="status-widget-header"><span class="pulse-dot"></span>LIVE STATUS · REFRESH 30s</div>
+        <div class="status-widget-header"><span class="pulse-dot"></span><span id="hw-head">LIVE STATUS · REFRESH 60s</span></div>
         <div class="status-rows" aria-live="polite">
           <div class="status-row">
             <span class="s-dot" id="hw-rust-dot"></span><span class="s-name">RUST</span>
@@ -96,6 +96,7 @@
             <span class="s-players" id="hw-surf">— / 32</span><span class="s-addr">surf.superfucked.xyz:27016</span>
           </div>
         </div>
+        <div class="hw-note" id="hw-note" role="status" hidden></div>
       </div>
       <div class="wipe-countdown" id="wipe-countdown">
         <span class="wipe-label">NEXT RUST WIPE</span>
