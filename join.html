@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Join — KILLSWITCH.GG</title>
+  <meta name="description" content="One tap to join the KILLSWITCH.GG servers: Rust, CS2 1v1 Arena, CS2 Surf and modded Minecraft. Steam launch buttons, connect lines to copy, and live status for each server." />
+  <meta property="og:title" content="KILLSWITCH.GG — Join" />
+  <meta property="og:description" content="One tap. Steam opens the game and connects. Rust, CS2 1v1, CS2 Surf, Minecraft." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="https://killswitch-gg.pages.dev/img/og.png" />
+  <meta name="theme-color" content="#0000AA" />
+  <link rel="icon" href="favicon.ico" sizes="32x32" />
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="img/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://status.superfucked.xyz" crossorigin />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    /* Mobile-first: one column, everything thumb-sized. Two columns from 880px. */
+    .jn-hero { padding: 48px 0 40px; }
+    .jn-grid { display: grid; grid-template-columns: 1fr; border: 2px solid var(--blue); }
+    .jn-card { display: flex; flex-direction: column; gap: 12px; padding: 18px 16px 20px; border-top: 1px solid var(--blue); }
+    .jn-card:first-child { border-top: 0; }
+    @media (min-width: 880px) {
+      .jn-grid { grid-template-columns: 1fr 1fr; }
+      .jn-card { padding: 20px; }
+      .jn-card:nth-child(-n+2) { border-top: 0; }
+      .jn-card:nth-child(odd) { border-right: 1px solid var(--blue); }
+    }
+    .jn-card.offline { color: var(--ink-muted); }
+    .jn-card.offline .server-title { color: var(--blue); }
+    /* Full-width launch button: the primary action on a phone, never a 20px target. */
+    .jn-go { display: flex; align-items: center; justify-content: center; text-align: center;
+      min-height: 50px; width: 100%; box-sizing: border-box; padding: 12px 16px; }
+    .jn-meta { font-size: 0.78rem; color: var(--ink-muted); margin: -4px 0 0; min-height: 1.2em; }
+    /* Connect lines wrap instead of clipping; on a narrow phone the copy button sits under them. */
+    .jn-card .server-ip { white-space: normal; overflow: visible; overflow-wrap: anywhere; line-height: 1.45; }
+    @media (max-width: 560px) {
+      .jn-card .server-ip-row { flex-direction: column; }
+      .jn-card .server-ip-row .hold { width: 100%; }
+    }
+    .jn-lead { border: 2px solid var(--blue); padding: 14px 16px; margin: 0 0 24px; font-size: 0.82rem; }
+    .jn-lead b { font-weight: 700; }
+    .jn-note { font-size: 0.78rem; color: var(--ink-muted); margin: 18px 0 0; }
+    .jn-legend { margin-top: 22px; font-size: 0.85rem; color: var(--ink-muted); max-width: 720px; }
+    .jn-legend a { color: inherit; }
+  </style>
+  <link rel="manifest" href="site.webmanifest" />
+  <link rel="canonical" href="https://killswitch-gg.pages.dev/join" />
+</head>
+<body>
+<a class="skip" href="#nav">Skip to content</a>
+
+<nav id="nav">
+  <a href="/" class="nav-logo">Killswitch<span>.gg</span></a>
+  <button class="nav-hamburger" id="hamburger" aria-label="Menu">[=]</button>
+  <ul class="nav-links" id="nav-links">
+    <li><a href="/#servers" data-key="1">Servers</a></li>
+    <li><a href="/#minecraft" data-key="2">Minecraft pack</a></li>
+    <li><a href="/leaderboard" data-key="3">Ranking</a></li>
+    <li><a href="/#events" data-key="4">Wipes</a></li>
+    <li><a href="/status" data-key="5">Status</a></li>
+    <li><a href="/#community" data-key="6">Discord</a></li>
+    <!--
+      This nav is the 7-item nav the deployed site actually serves on /, /status,
+      /events and /leaderboard: no Ranked item, Events on key 7. /ranked is a held
+      path that returns 404 on the deployment (TOOLS.md: do not link it until it is
+      200), and qa.sh section 3 now crawls this page, so a /ranked link here would
+      fail post-deploy QA. main still carries the 8-item nav - removing it there is
+      site-wide work (DOT-39), not this page's.
+    -->
+    <li><a href="/events" data-key="7">Events</a></li>
+  </ul>
+  <a href="https://discord.gg/Hp8sRPVgkP" class="btn-join" target="_blank" rel="noopener">[ENTER] Join Discord</a>
+</nav>
+
+<section class="band band-white jn-hero">
+  <div class="container">
+    <p class="sec-num">SECTION 9 · CONNECT</p>
+    <h2 class="sec-title">Join</h2>
+    <p class="sec-sub">One tap opens the game and connects. Or hold a button to copy the line and paste it yourself.</p>
+
+    <p class="jn-lead">&gt; <b>Steam has to be running</b> before you tap Launch. If nothing happens, the
+      line underneath the button always works &mdash; paste it into the game console.</p>
+
+    <div class="jn-grid" id="jn-grid">
+
+      <!--
+        Rust uses steam://run/252490//+connect, not steam://connect/.
+        steam://connect/ has been broken for Rust since Oct 2023 ("app id specified by
+        server is invalid") - see the Steam Client Beta thread linked in the patch notes.
+        252490 is Rust's appid (verified against the Steam store API, 2026-11-11).
+        28015 is the game port, not the query port (27017); +connect wants the game port.
+      -->
+      <div class="jn-card" id="jn-card-rust">
+        <div class="server-header">
+          <h3 class="server-title">1.1 Rust</h3>
+          <span class="status-badge" id="jn-badge-rust">CHECKING</span>
+        </div>
+        <div class="server-players" id="jn-players-rust">&mdash; / 69 players</div>
+        <p class="jn-meta" id="jn-meta-rust">Wipes Thursday 16:00 CT.</p>
+        <a class="btn-primary jn-go" href="steam://run/252490//+connect%20rust.superfucked.xyz:28015">LAUNCH RUST</a>
+        <div class="server-ip-row">
+          <code class="server-ip">client.connect rust.superfucked.xyz:28015</code>
+          <button type="button" class="hold" data-copy="client.connect rust.superfucked.xyz:28015"><span>HOLD TO COPY</span></button>
+        </div>
+        <p class="server-hint">In Rust: press <code>F1</code>, paste, Enter. Or search the Modded tab for KILLSWITCH.</p>
+      </div>
+
+      <div class="jn-card" id="jn-card-cs2">
+        <div class="server-header">
+          <h3 class="server-title">1.2 CS2 1v1</h3>
+          <span class="status-badge" id="jn-badge-cs2">CHECKING</span>
+        </div>
+        <div class="server-players" id="jn-players-cs2">&mdash; / 16 players</div>
+        <p class="jn-meta" id="jn-meta-cs2">Multi-arena 1v1 ladder.</p>
+        <a class="btn-primary jn-go" href="steam://connect/cs2.superfucked.xyz:27015">LAUNCH CS2 1v1</a>
+        <div class="server-ip-row">
+          <code class="server-ip">connect cs2.superfucked.xyz</code>
+          <button type="button" class="hold" data-copy="connect cs2.superfucked.xyz"><span>HOLD TO COPY</span></button>
+        </div>
+        <p class="server-hint">Console is off by default: Settings &rarr; Game &rarr; Enable Developer Console, then <code>~</code>.</p>
+      </div>
+
+      <!-- Minecraft is not a Steam game: copy the address, there is no launch link to give. -->
+      <div class="jn-card" id="jn-card-mc">
+        <div class="server-header">
+          <h3 class="server-title">1.3 Blockhead</h3>
+          <span class="status-badge" id="jn-badge-mc">CHECKING</span>
+        </div>
+        <div class="server-players" id="jn-players-mc">&mdash; / 20 players</div>
+        <p class="jn-meta" id="jn-meta-mc">Minecraft 26.2 Java &middot; NeoForge &middot; Hard Boys Pack.</p>
+        <a class="btn-primary jn-go" href="/#minecraft">GET THE PACK FIRST</a>
+        <div class="server-ip-row">
+          <code class="server-ip">superfucked.xyz</code>
+          <button type="button" class="hold" data-copy="superfucked.xyz"><span>HOLD TO COPY</span></button>
+        </div>
+        <p class="server-hint">Not on Steam. Install the pack, then Multiplayer &rarr; Add Server &rarr; paste. No port needed.</p>
+      </div>
+
+      <div class="jn-card" id="jn-card-surf">
+        <div class="server-header">
+          <h3 class="server-title">1.4 CS2 Surf</h3>
+          <span class="status-badge" id="jn-badge-surf">CHECKING</span>
+        </div>
+        <div class="server-players" id="jn-players-surf">&mdash; / 32 players</div>
+        <p class="jn-meta" id="jn-meta-surf">25 maps &middot; tiers 1&ndash;3.</p>
+        <a class="btn-primary jn-go" href="steam://connect/surf.superfucked.xyz:27016">LAUNCH CS2 SURF</a>
+        <div class="server-ip-row">
+          <code class="server-ip">connect surf.superfucked.xyz:27016</code>
+          <button type="button" class="hold" data-copy="connect surf.superfucked.xyz:27016"><span>HOLD TO COPY</span></button>
+        </div>
+        <p class="server-hint">Maps download on join. The port matters here &mdash; keep the <code>:27016</code>.</p>
+      </div>
+
+    </div>
+
+    <p class="jn-note" id="jn-updated">&gt; reading the status API&hellip;</p>
+    <p class="jn-legend">A badge reads OFFLINE when the status API cannot reach that server. The connect
+      line still works the moment it is back.
+      <a href="/status">Full status board &rarr;</a> &middot;
+      <a href="https://discord.gg/Hp8sRPVgkP" target="_blank" rel="noopener">Join Discord &rarr;</a></p>
+  </div>
+</section>
+
+<footer>
+  <div class="container">
+    <div class="footer-bottom"><span>© 2026 8dot Media · KILLSWITCH.GG</span><span>Press any key.</span></div>
+  </div>
+</footer>
+
+<div class="toast" id="toast"></div>
+<script src="app.js"></script>
+<script src="join.js"></script>
+</body>
+</html>

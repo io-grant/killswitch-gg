@@ -130,6 +130,10 @@ const KEYMAP = { '1': '#servers', '2': '#minecraft', '3': '/leaderboard', '4': '
 function isTyping() { const t = document.activeElement; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); }
 // Enter belongs to whatever the user has focused (link, button) before it belongs to us.
 function isFocusedControl() { const t = document.activeElement; return !!t && (t.tagName === 'A' || t.tagName === 'BUTTON' || t.tagName === 'SUMMARY' || t.getAttribute('role') === 'button'); }
+// [9] -> /join. Set here rather than in the literal above on purpose: the literal's
+// numbering differs between this tree and the deployed one, and editing it would drag
+// that difference into this patch. This line applies to either. (B110)
+KEYMAP['9'] = '/join';
 document.addEventListener('keydown', e => {
   if (isTyping() || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === 'Enter' && isFocusedControl()) return;

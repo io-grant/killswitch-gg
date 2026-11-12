@@ -15,8 +15,8 @@ echo "=== 1. routes ==="
 # (ranked/bot/manual checks dropped on this branch: Ranked is HELD by Grant, 2026-11-11)
 # undeployed and 404ed for weeks (2026-11-11): nothing probed it. -L follows the
 # /bot and /manual 302s, so every path below must end at a 200.
-for p in "" status leaderboard events appeal \
-         status.html leaderboard.html events.html appeal.html \
+for p in "" status leaderboard events appeal join \
+         status.html leaderboard.html events.html appeal.html join.html \
          404.html robots.txt sitemap.xml favicon.ico; do
   code=$(curl -sL -o /dev/null -w '%{http_code}' -m 20 "$BASE/$p")
   [ "$code" = 200 ] && ok "/$p ($code)" || bad "/$p ($code)"
@@ -25,7 +25,7 @@ code=$(curl -s -o /dev/null -w '%{http_code}' -m 20 "$BASE/definitely-not-a-page
 [ "$code" = 404 ] && ok "unknown path returns 404" || bad "unknown path returns $code (want 404)"
 
 echo "=== 2. assets ==="
-for a in style.css app.js img/og.png img/favicon.svg img/apple-touch-icon.png \
+for a in style.css app.js join.js img/og.png img/favicon.svg img/apple-touch-icon.png \
          img/rust-banner-wide.png img/cs2-banner.png img/mc-banner.png img/rust-header.png img/mc-hero.svg \
          img/surf-banner.png img/discord-icon.png; do
   read -r code type < <(curl -s -o /dev/null -w '%{http_code} %{content_type}' -m 20 "$BASE/$a")
@@ -39,7 +39,7 @@ done
 # and every broken internal link printed FAIL while the summary still said 0 failed.
 # Stage the list in a file so the counters are the parent shell's.
 echo "=== 3. internal links resolve ==="
-for page in "" status leaderboard events appeal; do
+for page in "" status leaderboard events appeal join; do
   curl -s -m 20 "$BASE/$page" -o "$TMP/p.html"
   grep -oE 'href="[^"#][^"]*"' "$TMP/p.html" | sed 's/href="//; s/"$//' \
     | grep -vE '^(https?:|mailto:|//)' \
@@ -111,9 +111,62 @@ grep -q 'id="tab-surf"' "$TMP/r-lb.html" && ok "surf tab present" || bad "surf t
 grep -qE 'id="s-records"|No completed runs' "$TMP/r-lb.html" && ok "surf view shows records or empty state" || bad "surf view neither records nor empty state"
 render "$BASE/events" ev > "$TMP/r-events.html"
 grep -q 'id="cal-list"><div class="event-card"' "$TMP/r-events.html" && grep -q 'Rust wipe' "$TMP/r-events.html" && ok "events page renders the calendar" || bad "events page calendar empty"
+render "$BASE/join" jn > "$TMP/r-join.html"
+grep -qE 'id="jn-updated">&gt; [0-9]+/4 online' "$TMP/r-join.html" && ok "join page reached the status API" || bad "join page never painted a status line"
+grep -qE 'id="jn-players-rust">[0-9]+ / [0-9]+ players|id="jn-players-rust">Offline' "$TMP/r-join.html" && ok "join page shows live players or offline" || bad "join page player count not populated"
+
+echo "=== 6b. /join launch links ==="
+# The connect buttons are the whole point of the page: a typo'd host or a dropped
+# port is a dead end for a player and nothing else on the site would notice.
+# They must also never carry a raw IP - the repo is public (TOOLS.md trap 9).
+curl -s -m 20 "$BASE/join" -o "$TMP/join.html"
+for want in 'steam://run/252490//+connect%20rust.superfucked.xyz:28015' \
+            'steam://connect/cs2.superfucked.xyz:27015' \
+            'steam://connect/surf.superfucked.xyz:27016'; do
+  grep -qF "$want" "$TMP/join.html" && ok "launch link $want" || bad "launch link missing: $want"
+done
+for want in 'client.connect rust.superfucked.xyz:28015' 'connect cs2.superfucked.xyz' \
+            'connect surf.superfucked.xyz:27016' 'superfucked.xyz'; do
+  grep -qF "data-copy=\"$want\"" "$TMP/join.html" && ok "copy line $want" || bad "copy line missing: $want"
+done
+grep -qE '(steam://|data-copy=")[^"]*[0-9]{1,3}(\.[0-9]{1,3}){3}' "$TMP/join.html" \
+  && bad "/join ships a raw IP in a connect string" || ok "/join uses hostnames only"
+# Every launch button and copy button has to be reachable by keyboard and screen reader.
+n=$(grep -o 'class="btn-primary jn-go"' "$TMP/join.html" | wc -l)
+[ "$n" -eq 4 ] && ok "/join has 4 full-width primary buttons" || bad "/join has $n primary buttons (want 4)"
+n=$(grep -o 'class="hold"' "$TMP/join.html" | wc -l)
+[ "$n" -eq 4 ] && ok "/join has 4 copy buttons" || bad "/join has $n copy buttons (want 4)"
+# Every [n] in the nav is drawn from data-key by style.css, so a key bound to the
+# wrong page is a label a player can see and press to end up somewhere else. Check
+# /join's keys against the KEYMAP this deployment actually serves, not the repo's.
+# A nav href is page-relative ("/#servers"); the KEYMAP target is not ("#servers").
+curl -s -m 20 "$BASE/app.js" -o "$TMP/join-app.js"
+grep -oE '<a href="[^"]+" data-key="[0-9]+"' "$TMP/join.html" | while read -r line; do
+  href=$(printf '%s' "$line" | sed -E 's/.*href="([^"]+)".*/\1/; s|^/#|#|')
+  k=$(printf '%s' "$line" | sed -E 's/.*data-key="([0-9]+)".*/\1/')
+  grep -qF "'$k': '$href'" "$TMP/join-app.js" \
+    && echo "  ok   /join nav [$k] -> $href matches the deployed KEYMAP" \
+    || echo "  FAIL /join nav [$k] claims $href, deployed KEYMAP disagrees"
+done | tee "$TMP/join-keys.txt"
+n=$(grep -c '^  FAIL' "$TMP/join-keys.txt" || true)
+[ "${n:-0}" -eq 0 ] && ok "/join nav keys all match the deployed KEYMAP" || bad "/join nav: $n key(s) point elsewhere"
+grep -q 'href="/ranked"' "$TMP/join.html" && bad "/join links /ranked (held path)" || ok "/join links no held path"
+# The [9] on the homepage CTA is the same kind of promise: if the label ships, the
+# deployed KEYMAP has to bind 9 to /join, and SECTION 9 on /join has to agree.
+# Either binding form counts: inside the literal, or the KEYMAP['9'] line B110 adds.
+curl -s -m 20 "$BASE/" -o "$TMP/join-home.html"
+if grep -qF '[9] Join' "$TMP/join-home.html"; then
+  grep -qE "'9': *'/join'|KEYMAP\['9'\] *= *'/join'" "$TMP/join-app.js" \
+    && ok "[9] Join CTA is bound in the deployed KEYMAP" \
+    || bad "[9] Join CTA ships but the deployed KEYMAP does not bind 9"
+  grep -qF 'SECTION 9' "$TMP/join.html" && ok "/join sec-num agrees with the [9] label" \
+    || bad "/join sec-num disagrees with the [9] CTA label"
+else
+  ok "no [9] CTA on the homepage yet (nothing to keep)"
+fi
 
 echo "=== 7. accessibility / meta basics ==="
-for f in r-home r-status r-lb; do
+for f in r-home r-status r-lb r-join; do
   n=$(grep -o '<img ' "$TMP/$f.html" | wc -l); a=$(grep -o '<img [^>]*alt=' "$TMP/$f.html" | wc -l)
   [ "$n" -eq "$a" ] && ok "$f: all $n <img> have alt" || bad "$f: $a/$n <img> have alt"
   grep -q '<html lang=' "$TMP/$f.html" && ok "$f: html lang" || bad "$f: no html lang"

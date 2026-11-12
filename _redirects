@@ -2,8 +2,11 @@
 /status.html       /status         301
 /leaderboard.html  /leaderboard    301
 /events.html       /events         301
+/join.html         /join           301
 /discord           https://discord.gg/Hp8sRPVgkP     302
 /invite            https://discord.gg/Hp8sRPVgkP     302
+/connect           /join           302
+/play              /join           302
 /rust              /#servers       302
 /cs2               /#servers       302
 /minecraft         /#minecraft     302
