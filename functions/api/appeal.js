@@ -7,7 +7,9 @@
 // it the endpoint is still usable but only lightly defended, so set it before
 // the page is advertised anywhere a scraper will find it.
 
-const MAX = { handle: 80, steamid: 64, server: 32, reason: 600, appeal: 2000 };
+// discord: 40 is the form's maxlength, which is deliberately above Discord's own
+// 32-character username limit so a legacy name#1234 still arrives whole.
+const MAX = { handle: 80, steamid: 64, discord: 40, server: 32, reason: 600, appeal: 2000 };
 const SERVERS = ["Rust", "CS2 1v1", "CS2 Surf", "Minecraft", "Not sure"];
 
 const json = (obj, status = 200) =>
@@ -48,6 +50,7 @@ export async function onRequestPost({ request, env }) {
   const clean = (v, n) => String(v ?? "").trim().slice(0, n);
   const handle  = clean(form.handle,  MAX.handle);
   const steamid = clean(form.steamid, MAX.steamid);
+  const discord = clean(form.discord, MAX.discord);
   const server  = clean(form.server,  MAX.server);
   const reason  = clean(form.reason,  MAX.reason);
   const appeal  = clean(form.appeal,  MAX.appeal);
@@ -70,6 +73,7 @@ export async function onRequestPost({ request, env }) {
         { name: "Name played under", value: handle, inline: true },
         { name: "SteamID / UUID", value: steamid || "not given", inline: true },
         { name: "Server", value: server || "not given", inline: true },
+        { name: "Discord", value: discord || "not given", inline: true },
         { name: "Their account of the ban", value: reason || "not given" },
         { name: "Why they should be unbanned", value: appeal },
       ],
