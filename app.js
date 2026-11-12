@@ -47,7 +47,7 @@ function generateEventCards() {
     cards.push(`<div class="event-card">
         <div class="event-date"><div class="event-day">${String(p.day).padStart(2, '0')}</div><div class="event-month">${months[+p.month - 1]}</div></div>
         <div><div class="event-title">5.${i + 1} Rust wipe</div><div class="event-detail">16:00 CT · new seed · blueprints kept</div></div>
-        <span class="event-badge">${i === 0 ? 'NEXT WIPE' : 'WEEKLY'}</span>
+        <span class="event-badge">${i === 0 ? 'NEXT WIPE' : 'EVERY WEEK'}</span>
       </div>`);
     from = new Date(w.getTime() + 60000);
   }

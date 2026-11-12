@@ -34,20 +34,22 @@ function card(ev) {
   row.append(date, body, el('span', 'event-badge', ev.badge));
   return row;
 }
+// Only beats that actually run on a schedule belong here (both of these are automated server-side).
+// A community night goes in as a Discord Scheduled Event until it has a real cadence.
 function weeklyBeats(weeks) {
   const out = [];
   let from = new Date();
   for (let i = 0; i < weeks; i++) {
     const w = nextWipe(from);                       // Thursday 16:00 CT, from app.js
     if (!w) break;
-    out.push({ start: w, title: 'Rust wipe', detail: 'new seed · blueprints kept', badge: i === 0 ? 'NEXT WIPE' : 'WEEKLY' });
+    out.push({ start: w, title: 'Rust wipe', detail: 'new seed · blueprints kept', recurring: true, badge: i === 0 ? 'NEXT WIPE' : 'EVERY WEEK' });
     from = new Date(w.getTime() + 60000);
   }
   // Map of the week rotates an hour after the wipe; shift "now" back an hour so a rotation
   // later today is still counted as upcoming.
   let m = nextWipe(new Date(Date.now() - 3600000));
   for (let i = 0; m && i < weeks; i++) {
-    out.push({ start: new Date(m.getTime() + 3600000), title: 'Surf map of the week', detail: 'new map · fastest time of the week wins', badge: 'WEEKLY' });
+    out.push({ start: new Date(m.getTime() + 3600000), title: 'Surf map of the week', detail: 'new map · fastest time of the week wins', recurring: true, badge: 'EVERY WEEK' });
     m = nextWipe(new Date(m.getTime() + 60000));
   }
   return out;
@@ -74,7 +76,7 @@ async function loadCalendar() {
     community = discordEvents(d.events); ok = !d.error;
   } catch (e) { ok = false; }
   const horizon = Date.now() + 28 * 86400000;
-  const all = community.concat(weeklyBeats(4)).filter(e => e.start.getTime() <= horizon || e.badge !== 'WEEKLY')
+  const all = community.concat(weeklyBeats(4)).filter(e => e.start.getTime() <= horizon || !e.recurring)
     .sort((a, b) => a.start - b.start);
   list.replaceChildren(...all.map(card));
   note.textContent = !ok ? '> community events unreachable — weekly schedule shown. Retrying every 60 s.'
