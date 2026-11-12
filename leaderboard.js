@@ -1,6 +1,7 @@
 const RUST_API = 'https://status.superfucked.xyz/api/leaderboard';
 const CS2_API  = 'https://status.superfucked.xyz/api/cs2/leaderboard';
 const SURF_API = 'https://status.superfucked.xyz/api/surf/leaderboard';
+const STATUS_API = 'https://status.superfucked.xyz/api/status';
 const REFRESH_MS = 60000;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -67,11 +68,60 @@ async function loadCS2() {
     $('c-updated').textContent = `data cached 60s · fetched ${new Date().toLocaleTimeString()}`;
   } catch (e) { $('c-error').hidden = false; $('c-empty').hidden = true; $('c-content').hidden = true; }
 }
+// The surf map of the week is whatever the server is on: the map guard follows the rotation.
+// SharpTimer stores records under the bare map name (surf_aquaflow) while the server reports the
+// workshop name (surf_calycate_cs2), so compare the two with the _cs2 suffix and extension stripped.
+const mapKey = m => String(m ?? '').trim().toLowerCase().replace(/\.(bsp|vpk)$/, '').replace(/_cs2$/, '');
+let surfMap = null;      // current surf map from /api/status, null = unknown
+let surfFailed = false;  // true only once /api/surf/leaderboard has actually failed, not while pending
+async function loadSurfMap() {
+  try {
+    const r = await fetch(STATUS_API, { cache: 'no-store' }); if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    surfMap = (d.cs2_surf && d.cs2_surf.map) || null;
+  } catch (e) { surfMap = null; }
+  renderMotw();
+}
+function renderMotw() {
+  // No map name means we do not know which map is up — say nothing rather than guess. And the live
+  // map is not always a surf map: surf has to boot on the stock map before it can switch (CS2 rejects
+  // plugin convars on a workshop map), and after the 2026-09-30 crash it sat on de_dust2 for 40 days.
+  // A panel titled "Map of the week" must not put de_dust2 under that heading, so hide it instead.
+  if (!surfMap || !mapKey(surfMap).startsWith('surf_')) { $('s-motw').hidden = true; return; }
+  $('s-motw').hidden = false;
+  $('s-motw-map').textContent = surfMap;
+  // The two loads race and the smaller /api/status payload usually wins, so "no records yet" is
+  // normally just "not back yet". Only say the ranking API failed when it actually did: surfFailed
+  // also covers the half-answer case (503 with a JSON body, truncated response), because loadSurf()
+  // throws on those before it finishes. Claiming a failure we do not have is as wrong as inventing
+  // a record, so the pending state says nothing at all.
+  if (!surfData || !Array.isArray(surfData.records)) {
+    $('s-motw-time').textContent = '—';
+    $('s-motw-holder').innerHTML = surfFailed
+      ? '<span class="motw-muted">Record unavailable &mdash; the ranking API did not answer.</span>'
+      : '';
+    return;
+  }
+  const rec = surfData.records.find(r => mapKey(r.map) === mapKey(surfMap));
+  if (rec) {
+    $('s-motw-time').textContent = rec.time;
+    $('s-motw-holder').innerHTML = `held by <strong>${esc(rec.player)}</strong> <span class="motw-muted">&middot; set ${timeAgo(rec.set_at)} &middot; ${rec.finishes} finish${rec.finishes === 1 ? '' : 'es'}</span>`;
+  } else if (surfFailed) {
+    // We have a payload but it is the one from before the outage, and it says nothing about this
+    // map. Absence of a record in stale data is not evidence the map is unclaimed: the map can
+    // rotate while the ranking API is down, and then the pre-outage records never mentioned it.
+    $('s-motw-time').textContent = '—';
+    $('s-motw-holder').innerHTML = '<span class="motw-muted">Record unavailable &mdash; the ranking API did not answer.</span>';
+  } else {
+    $('s-motw-time').textContent = 'UNCLAIMED';
+    $('s-motw-holder').innerHTML = '<span class="motw-muted">Nobody has finished this map yet. The first completion takes the record.</span>';
+  }
+}
 const surfTip = p => `<strong>${esc(p.name)}</strong><br/>${p.points} pts <span class="tt-muted">· ${p.maps_completed} map${p.maps_completed === 1 ? '' : 's'} · ${p.total_finishes} finish${p.total_finishes === 1 ? '' : 'es'}</span>` + (p.rank_name ? `<br/><span class="tt-muted">rank</span> ${esc(p.rank_name)}` : '');
 async function loadSurf() {
   try {
     const r = await fetch(SURF_API, { cache: 'no-store' }); const d = await r.json(); if (d.error) throw new Error(d.error);
-    surfData = d; $('s-error').hidden = true;
+    surfData = d; surfFailed = false; $('s-error').hidden = true;
     $('s-maps').textContent = d.maps_claimed; $('s-players').textContent = d.ranked_count;
     const ranked = d.players.filter(p => p.points > 0);
     $('s-top').textContent = ranked[0] ? ranked[0].name : '—'; $('s-last').textContent = timeAgo(d.last_finish_at);
@@ -87,10 +137,12 @@ async function loadSurf() {
       $('s-recent').innerHTML = (d.recent || []).map(k => `<div class="kill-row"><span class="kill-killer">${esc(k.player)}</span><span>&gt;</span><span class="kill-victim">${esc(k.map)}</span><span class="lb-weapon">[${esc(k.time)}]</span><span class="kill-time">${timeAgo(k.at)}</span></div>`).join('');
     }
     $('s-updated').textContent = `data cached 60s · fetched ${new Date().toLocaleTimeString()}`;
-  } catch (e) { $('s-error').hidden = false; $('s-empty').hidden = true; $('s-content').hidden = true; }
+    renderMotw();
+  } catch (e) { surfFailed = true; $('s-error').hidden = false; $('s-empty').hidden = true; $('s-content').hidden = true; renderMotw(); }
 }
 document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
 showTab(['#cs2', '#surf'].includes(location.hash) ? location.hash.slice(1) : 'rust');
-loadRust(); loadCS2(); loadSurf();
-setInterval(() => { loadRust(); loadCS2(); loadSurf(); }, REFRESH_MS);
+
+loadRust(); loadCS2(); loadSurf(); loadSurfMap();
+setInterval(() => { loadRust(); loadCS2(); loadSurf(); loadSurfMap(); }, REFRESH_MS);
 window.addEventListener('resize', () => { if (rustData && rustData.players.length) renderChart('r-chart', 'r-chart-wrap', rustData.players, 'kills', 'kills'); if (cs2Data && cs2Data.players.length) renderChart('c-chart', 'c-chart-wrap', cs2Data.players, 'points', 'pts'); const sr = surfData ? surfData.players.filter(p => p.points > 0) : []; if (sr.length) renderChart('s-chart', 's-chart-wrap', sr, 'points', 'pts', surfTip); });

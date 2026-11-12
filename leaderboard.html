@@ -61,6 +61,15 @@
     .weapon-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px 18px; font-size: 0.8rem; }
     .weapon-list span { display: flex; justify-content: space-between; border-bottom: 1px solid var(--blue); padding: 6px 0; }
     .weapon-list b { font-weight: 700; }
+    .motw-grid { display: grid; grid-template-columns: 1.1fr 1fr; border: 2px solid var(--blue); }
+    .motw-cell { padding: 16px 18px; }
+    .motw-cell + .motw-cell { border-left: 1px solid var(--blue); }
+    @media (max-width: 700px) { .motw-grid { grid-template-columns: 1fr; } .motw-cell + .motw-cell { border-left: 0; border-top: 1px solid var(--blue); } }
+    .motw-label { font-size: 0.68rem; letter-spacing: 0.08em; color: var(--ink-muted); }
+    .motw-value { font-family: var(--head); font-weight: 800; font-size: 1.6rem; line-height: 1.15; letter-spacing: -0.04em; margin-top: 4px; overflow-wrap: anywhere; }
+    .motw-note { font-size: 0.8rem; margin-top: 6px; }
+    .motw-muted { color: var(--ink-muted); }
+    .motw-connect { margin-top: 16px; }
   </style>
   <link rel="manifest" href="site.webmanifest" />
   <link rel="canonical" href="https://killswitch-gg.pages.dev/leaderboard" />
@@ -155,6 +164,25 @@
       <div class="lb-stat"><div class="lb-stat-label">PLAYERS RANKED</div><div class="lb-stat-value" id="s-players">&mdash;</div></div>
       <div class="lb-stat"><div class="lb-stat-label">#1 RIGHT NOW</div><div class="lb-stat-value small" id="s-top">&mdash;</div></div>
       <div class="lb-stat"><div class="lb-stat-label">LAST RUN</div><div class="lb-stat-value small" id="s-last">&mdash;</div></div>
+    </div>
+    <div class="lb-panel" id="s-motw" hidden>
+      <h2>Map of the week</h2>
+      <p class="panel-sub">Rotates every Thursday 17:00 CT</p>
+      <div class="motw-grid">
+        <div class="motw-cell">
+          <div class="motw-label">ON THE SERVER NOW</div>
+          <div class="motw-value" id="s-motw-map">&mdash;</div>
+        </div>
+        <div class="motw-cell">
+          <div class="motw-label">MAP RECORD</div>
+          <div class="motw-value" id="s-motw-time">&mdash;</div>
+          <div class="motw-note" id="s-motw-holder"></div>
+        </div>
+      </div>
+      <div class="server-ip-row motw-connect">
+        <code class="server-ip">connect surf.superfucked.xyz:27016</code>
+        <button class="hold" data-copy="connect surf.superfucked.xyz:27016"><span>HOLD TO COPY</span></button>
+      </div>
     </div>
     <div class="lb-empty" id="s-empty" hidden>
       <h3>No completed runs yet</h3>
