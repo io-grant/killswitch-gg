@@ -47,6 +47,15 @@
     .jn-note { font-size: 0.78rem; color: var(--ink-muted); margin: 18px 0 0; }
     .jn-legend { margin-top: 22px; font-size: 0.85rem; color: var(--ink-muted); max-width: 720px; }
     .jn-legend a { color: inherit; }
+    /* 375 px pass. Toast: shrink-to-fit inside left:50% is only ~187px wide on a phone, so a copied connect line
+       wrapped into 3 cramped lines; let it use the viewport. */
+    .toast { width: max-content; max-width: calc(100vw - 32px); text-align: center; overflow-wrap: anywhere; }
+    .jn-phone { display: none; }
+    /* Touch screens: Launch buttons open Steam, which lives on the PC; and in-sentence links need a thumb-sized target. */
+    @media (hover: none) and (pointer: coarse) {
+      .jn-phone { display: block; border: 2px solid var(--blue); padding: 14px 16px; margin: 0 0 24px; font-size: 0.82rem; }
+      .jn-legend a { display: inline-block; padding: 12px 0; }
+    }
   </style>
   <link rel="manifest" href="site.webmanifest" />
   <link rel="canonical" href="https://killswitch-gg.pages.dev/join" />
@@ -85,6 +94,9 @@
 
     <p class="jn-lead">&gt; <b>Steam has to be running</b> before you tap Launch. If nothing happens, the
       line underneath the button always works &mdash; paste it into the game console.</p>
+
+    <p class="jn-phone">&gt; <b>On a phone or tablet?</b> Launch opens Steam, so it works on the PC that has the game.
+      Hold the HOLD TO COPY button under a connect line, then paste it into the game console there.</p>
 
     <div class="jn-grid" id="jn-grid">
 
