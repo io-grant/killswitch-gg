@@ -12,9 +12,9 @@ ok(){ printf '  ok   %s\n' "$1"; PASS=$((PASS+1)); }
 bad(){ printf '  FAIL %s\n' "$1"; FAIL=$((FAIL+1)); }
 
 echo "=== 1. routes ==="
-# (ranked/bot/manual checks dropped on this branch: Ranked is HELD by Grant, 2026-11-11)
-# undeployed and 404ed for weeks (2026-11-11): nothing probed it. -L follows the
-# /bot and /manual 302s, so every path below must end at a 200.
+# Ranked is HELD by Grant (2026-11-11), so no held path is in this 200 list. They are
+# asserted the other way round - every one MUST 404 - in section 9 below.
+# -L follows redirects, so every path here must end at a 200.
 for p in "" status leaderboard events appeal join \
          status.html leaderboard.html events.html appeal.html join.html \
          404.html robots.txt sitemap.xml favicon.ico; do
@@ -187,5 +187,76 @@ done
 
 echo "=== 8. security headers (pre-hardening baseline) ==="
 curl -sI -m 20 "$BASE/" | grep -iE 'content-security-policy|x-frame-options|x-content-type|referrer-policy|permissions-policy|strict-transport' || echo "  (none set)"
+
+echo "=== 9. the Ranked hold (every path here MUST 404) ==="
+# One probe for a held path, used by this section and by section 10 below, so
+# the two cannot drift apart. Sets HOLD_PROBE to held|breached|unreachable.
+# It lives here rather than next to ok()/bad() at the top of the file on
+# purpose: everything about the hold is in one place, and a patch that adds a
+# route to section 1 does not collide with it.
+#
+# curl reports 000 when it got no HTTP response AT ALL - connection refused,
+# timeout, DNS failure. Both sections used to test `[ "$code" = 404 ]` and take
+# the else branch, so an unreachable host printed "HOLD BREACHED: the Ranked
+# bundle leaked publicly" about a site nobody had managed to contact. That is
+# the loudest wrong diagnosis in this harness. 000 is "we did not look".
+#
+# It is still a FAILURE: an unchecked hold is not a held hold. Section 9 is what
+# Grant reads to answer "is Ranked still held?", and it must not answer yes
+# without having looked. No -L on purpose - following a redirect can land on a
+# 404 and pass a 404 assertion while the redirect rule had in fact leaked.
+hold_probe(){ # <path> [label]
+  local p="$1" label="${2:-/$1}" code
+  code=$(curl -s -o /dev/null -w '%{http_code}' -m 20 "$BASE/$p")
+  case "$code" in
+    404) HOLD_PROBE=held;        ok  "held: $label is 404";;
+    000) HOLD_PROBE=unreachable; bad "UNVERIFIED: no HTTP response from $BASE/$p - the hold is UNCHECKED here, neither held nor breached";;
+    *)   HOLD_PROBE=breached;    bad "HOLD BREACHED: $label is $code (want 404) - a deploy leaked the Ranked bundle";;
+  esac
+}
+
+# HELD by Grant (shared/TOOLS.append.md L107): /ranked and its bundle 404 ON
+# PURPOSE and the Sea of Thieves tab is not on /leaderboard. The live site
+# deploys from branch live/events-20261109, a deliberately reduced tree, not
+# from main. So while the hold is on, a 200 here is the ALARM, not the pass: it
+# means a deploy leaked main's Ranked bundle. When Grant launches Ranked, flip this section (and drop the
+# HOLD list from deploy.sh) in one edit.
+#
+# The raw status must be 404: see hold_probe just above, which also explains why
+# curl's 000 is UNVERIFIED here rather than a breach.
+for p in ranked ranked.html bot manual KILLSWITCH-Ranked-Manual.pdf \
+         img/ranked-banner.png img/ranked-avatar.png; do
+  hold_probe "$p"
+done
+# The two checks below need a DOCUMENT, and that is a different failure mode
+# from a status probe. curl writes NO file when the fetch fails, and `grep -q`
+# on a missing file returns non-zero, so the `|| ok` arm fired and this printed
+# "held: no id=tab-sot" having never fetched anything: a hold assertion passing
+# on evidence that does not exist. Measured against a rig that answers normally
+# but hangs on /leaderboard and /sitemap.xml - output was byte-identical to a
+# healthy run.
+#
+# `[ -s "$f" ]` is NOT a sufficient guard either, and that was my first attempt:
+# Pages serves a NON-EMPTY 404 body (1181 bytes, measured on live), so where
+# /leaderboard 404s the grep would run over the 404 page and still "pass". The
+# guard has to be the HTTP code. -L here on purpose: this wants the document,
+# wherever it is served from, not the raw status.
+lbcode=$(curl -sL -m 20 "$BASE/leaderboard" -o "$TMP/lb-hold.html" -w '%{http_code}')
+if [ "$lbcode" = 200 ]; then
+  grep -q 'id="tab-sot"' "$TMP/lb-hold.html" \
+    && bad "HOLD BREACHED: /leaderboard ships the Sea of Thieves tab (id=\"tab-sot\")" \
+    || ok "held: no id=\"tab-sot\" on /leaderboard"
+else
+  bad "UNVERIFIED: /leaderboard returned $lbcode, so there is no document to check - cannot say whether the SoT tab is held"
+fi
+# A held page must not be advertised to search engines either.
+smcode=$(curl -sL -m 20 "$BASE/sitemap.xml" -o "$TMP/sitemap.xml" -w '%{http_code}')
+if [ "$smcode" = 200 ]; then
+  grep -q '/ranked' "$TMP/sitemap.xml" \
+    && bad "HOLD BREACHED: sitemap.xml advertises /ranked" \
+    || ok "held: sitemap.xml does not list /ranked"
+else
+  bad "UNVERIFIED: /sitemap.xml returned $smcode, so there is no document to check - cannot say whether /ranked is listed"
+fi
 
 echo; echo "=== summary: $PASS ok, $FAIL failed ==="
