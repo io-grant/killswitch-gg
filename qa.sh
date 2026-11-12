@@ -259,4 +259,194 @@ else
   bad "UNVERIFIED: /sitemap.xml returned $smcode, so there is no document to check - cannot say whether /ranked is listed"
 fi
 
+echo "=== 10. deploy truth (live bytes vs the committed tree) ==="
+# Why this section exists. For about seven weeks nobody could say which commit
+# the live site was serving, and "git apply --check passes on main" was being
+# reported as if it meant "this patch applies to the live site". It does not:
+# shared/TOOLS.append.md - "the live site deploys from a branch without them".
+# This section fetches every served file and compares bytes against a git tree,
+# so the question "is live what we think it is?" is answered by measurement.
+#
+# DEPLOY_REF is the git ref the live site is ACTUALLY deployed from: branch
+# live/events-20261109 (Grant, DOT-92). Judge with
+#   DEPLOY_REF=live/events-20261109 ./qa.sh
+# from a checkout of that branch. The rule when it is not given:
+#   DEPLOY_REF unset -> compare against HEAD and REPORT. Divergence cannot fail
+#                       the run: judging it would mean judging against a tree we
+#                       are not entitled to judge against.
+#   DEPLOY_REF set   -> compare against that ref and FAIL on any divergence.
+# Two things fail this section in BOTH modes, and both are about the HOLD rather
+# than about divergence: a held file being SERVED, and a held file we could not
+# fetch at all. Neither needs a reference tree to judge - section 9 asserts the
+# same 404s - so both are scored whatever we are comparing against. An
+# unfetchable held path is not a held path; see hold_probe in section 9.
+# A check that goes red by default is a check that gets switched off, and a
+# check that silently compares against the wrong tree is how we got here. So it
+# says out loud which tree it used and whether it was entitled to judge.
+DEPLOY_REF="${DEPLOY_REF:-}"
+GITDIR="$(cd "$(dirname "$0")" && pwd)"
+if ! git -C "$GITDIR" rev-parse --git-dir >/dev/null 2>&1; then
+  echo "  note skipped: $GITDIR is not a git work tree, nothing to compare against"
+else
+if [ -n "$DEPLOY_REF" ]; then
+  REF=$(git -C "$GITDIR" rev-parse --verify "$DEPLOY_REF^{commit}" 2>/dev/null) || {
+    bad "DEPLOY_REF=$DEPLOY_REF does not resolve in $GITDIR"; REF=""; }
+  JUDGE=1
+else
+  REF=$(git -C "$GITDIR" rev-parse --verify HEAD)
+  JUDGE=0
+fi
+if [ -n "$REF" ]; then
+  short=$(git -C "$GITDIR" rev-parse --short "$REF")
+  if [ "$JUDGE" = 1 ]; then
+    echo "  comparing against DEPLOY_REF $DEPLOY_REF ($short) - divergence is a FAILURE"
+  else
+    echo "  comparing against HEAD ($short); the deploy source is live/events-20261109, pass DEPLOY_REF to judge"
+    echo "  no DEPLOY_REF given, so divergence is reported, not scored - in this mode"
+    echo "  only the hold checks can fail this section: a held file served, or a held"
+    echo "  file we could not fetch at all"
+  fi
+
+  # HELD by Grant (shared/TOOLS.append.md): "/ranked, /ranked.html, /bot,
+  # /manual, the Ranked PDF and ranked images 404 ON PURPOSE: the live site
+  # deploys from a branch without them." These four are the files behind those
+  # paths. Absent from live is the hold WORKING; section 9 asserts their 404s.
+  HOLD=( ranked.html img/ranked-banner.png img/ranked-avatar.png KILLSWITCH-Ranked-Manual.pdf )
+  # Pages that LINK to a held path from their nav, plus app.js's keymap and
+  # _redirects' rules. The live tree has those links removed, so while the hold
+  # is on, these files differ from main BY DESIGN and a byte diff against main
+  # is not evidence of anything. Allowlisted only when DEPLOY_REF is unknown:
+  # once we compare against the real deploy ref, the reduction is already in it
+  # and these must match byte for byte like everything else.
+  HOLD_REFERRERS=( index.html status.html leaderboard.html events.html appeal.html app.js leaderboard.js _redirects )
+  # deploy.sh's own --exclude list: tracked but never shipped.
+  NEVER_SHIPPED=( .gitignore README.md deploy.sh qa.sh )
+  in_list(){ local n="$1"; shift; local i; for i in "$@"; do [ "$i" = "$n" ] && return 0; done; return 1; }
+
+  tsame=0; tdiv=0; texp=0; tunx=0; tskip=0; tunver=0; tbreach=0; tunreach=0; thunreach=0
+
+  # The held files are probed from the HOLD array, BEFORE the tree walk and
+  # independently of it. This probe used to live inside the walk, which meant it
+  # only ran when $REF happened to TRACK the held file - and the deploy tree is
+  # "a branch without them" (shared/TOOLS.append.md), which does not track them
+  # at all. On the one tree anyone would ever run this from, the check silently
+  # never fired, and the summary then printed "a HOLD BREACH: 0 above" about a
+  # check that had not run. Same mistake as deploy.sh's RANKED_LAUNCH gate: a
+  # git listing is the wrong source for a held-file check. Scored in BOTH modes
+  # - a held file being served needs no reference tree to judge, and this and an
+  # unfetchable held file are the only ways this section fails without a
+  # DEPLOY_REF. The probe itself is hold_probe, shared with section 9, so the
+  # two cannot drift: both used to score curl's 000 as a breach.
+  for f in "${HOLD[@]}"; do
+    hold_probe "$f" "$f"
+    case "$HOLD_PROBE" in
+      breached)    tbreach=$((tbreach+1));;
+      unreachable) thunreach=$((thunreach+1));;
+    esac
+  done
+
+  while read -r f; do
+    case "$f" in
+      src-art/*) tskip=$((tskip+1)); continue;;                 # SVG masters, excluded by deploy.sh
+      functions/*) tunver=$((tunver+1)); continue;;             # Pages Function, executed not served
+    esac
+    if in_list "$f" "${NEVER_SHIPPED[@]}"; then tskip=$((tskip+1)); continue; fi
+    # _headers and _redirects are consumed by Pages and never served as files
+    # (both return 404 over HTTP). Unverifiable here - say so rather than
+    # scoring a 404 as missing content.
+    if [ "$f" = "_headers" ] || [ "$f" = "_redirects" ]; then
+      echo "  note $f: not verifiable over HTTP (Pages consumes control files; 404 by design)"
+      tunver=$((tunver+1)); continue
+    fi
+    # Already probed above, off the HOLD array rather than off this walk, so
+    # that a ref which does not track them still gets checked.
+    if in_list "$f" "${HOLD[@]}"; then continue; fi
+    # Served URL for a repo path: Pages 301s /foo.html -> /foo and /index.html -> /.
+    case "$f" in
+      index.html) u="";;
+      *.html)     u="${f%.html}";;
+      *)          u="$f";;
+    esac
+    code=$(curl -sL -m 25 "$BASE/$u" -o "$TMP/dt.live" -w '%{http_code}') || code=000
+    # 000 is no HTTP response at all: we did not look. That is neither "missing
+    # from live" nor a divergence, so it is counted on its own and worded as
+    # what it is. Scoring unchanged - judged when we have a ref, noted when we
+    # do not - because this file carries no hold claim.
+    if [ "$code" = 000 ]; then
+      tunreach=$((tunreach+1))
+      if [ "$JUDGE" = 1 ]; then bad "UNVERIFIED: no HTTP response for /$u - $f was not compared against $short"
+      else echo "  note UNVERIFIED: no HTTP response for /$u - $f not compared"; fi
+      continue
+    fi
+    # A file in the tree that live does not serve at all is "missing", not
+    # "different". Saying "312 lines differ" about a 404 body is a true
+    # statement that sends the reader to the wrong place.
+    if [ "$code" != 200 ]; then
+      tdiv=$((tdiv+1))
+      if [ "$JUDGE" = 1 ]; then bad "MISSING: $f is in $short but /$u returns $code"
+      else echo "  note MISSING: $f is in HEAD but /$u returns $code"; tunx=$((tunx+1)); fi
+      continue
+    fi
+    # deploy.sh rewrites killswitch-gg.pages.dev -> $SITE_DOMAIN in every file
+    # when deploying a real domain. Undo that stamp before hashing, or every
+    # file with an absolute URL reads as divergent on the real domain.
+    host="${BASE#*://}"; host="${host%%/*}"
+    if [ "$host" != "killswitch-gg.pages.dev" ]; then
+      sed -i "s|$host|killswitch-gg.pages.dev|g" "$TMP/dt.live" 2>/dev/null || true
+    fi
+    git -C "$GITDIR" show "$REF:$f" > "$TMP/dt.repo" 2>/dev/null || { bad "$f: not in $short"; continue; }
+    if cmp -s "$TMP/dt.live" "$TMP/dt.repo"; then
+      ok "same: $f"; tsame=$((tsame+1)); continue
+    fi
+    tdiv=$((tdiv+1))
+    case "$f" in
+      *.html|*.js|*.css|*.xml|*.txt|*.webmanifest|*.json)
+        n="$(diff "$TMP/dt.live" "$TMP/dt.repo" | grep -c '^[<>]') lines";;
+      *) n="$(stat -c%s "$TMP/dt.live") vs $(stat -c%s "$TMP/dt.repo") bytes";;
+    esac
+    if [ "$JUDGE" = 1 ]; then
+      bad "DIVERGED: $f does not match $DEPLOY_REF ($n)"
+    elif in_list "$f" "${HOLD_REFERRERS[@]}"; then
+      # Known limitation, stated rather than papered over: while this file is
+      # allowlisted, a REAL change inside it is invisible here. The line count
+      # is the only signal (19 lines is not a nav item). The fix is the ref,
+      # not a cleverer diff: set DEPLOY_REF.
+      echo "  note $f differs from HEAD ($n) - expected: it carries held references, live is the reduced tree"
+      texp=$((texp+1))
+    else
+      echo "  note UNEXPLAINED: $f differs from HEAD ($n) and is not on the hold allowlist"
+      tunx=$((tunx+1))
+    fi
+  done < <(git -C "$GITDIR" ls-tree -r --name-only "$REF")
+
+  # The expected/unexplained split only exists in REPORT mode: with a real
+  # DEPLOY_REF the hold allowlist is gone and every divergence is scored, so
+  # texp and tunx both stay 0. Printing the split in judge mode read
+  # "2 divergent (0 expected by the hold, 0 unexplained)" about two divergences
+  # it had just failed the run for - numbers that do not add up, in the one
+  # section whose job is to stop this harness asserting what measurement
+  # contradicts.
+  if [ "$JUDGE" != 1 ]; then
+    split=" ($texp expected by the hold, $tunx unexplained)"
+  elif [ "$tdiv" != 0 ]; then
+    split=" (all scored as failures - with a real DEPLOY_REF there is no hold allowlist)"
+  else
+    split=""
+  fi
+  echo "  -- deploy truth vs $short: $tsame identical, $tdiv divergent$split, $tskip never-shipped, $tunver unverifiable, $tunreach unreachable"
+  if [ "$JUDGE" != 1 ]; then
+    echo "  -- no DEPLOY_REF: divergence above was REPORTED, not scored; $tunx unexplained divergence(s) need the real ref to judge."
+    # Both counters are printed every run, including when they are 0, and both
+    # come from probes that definitely ran (hold_probe, off the HOLD array,
+    # above the walk). A "0 breaches" line about a check that never fired is
+    # what the previous revision printed.
+    echo "  -- scored as failures here in this mode: $tbreach HOLD BREACH(es), and $thunreach held path(s) that could not be fetched at all."
+  fi
+  # What this section CANNOT see: a file served by live that is not in the tree
+  # at all. HTTP gives no directory listing, so there is nothing to enumerate.
+  # Only a readable deploy ref closes that side.
+  echo "  note one-directional: extra files present on live but absent from the tree are not detectable over HTTP"
+fi
+fi
+
 echo; echo "=== summary: $PASS ok, $FAIL failed ==="
