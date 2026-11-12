@@ -214,7 +214,7 @@ document.querySelectorAll('[data-close-menu]').forEach(el => el.addEventListener
 // ── Keyboard: number keys jump to sections, any key scrolls past the hero ──
 const DISCORD = 'https://discord.gg/Hp8sRPVgkP';
 const KEYMAP = { '1': '#servers', '2': '#minecraft', '3': '/leaderboard', '4': '#events', '5': '/status', '6': '#community', '7': '/events', 'Enter': DISCORD };
-function isTyping() { const t = document.activeElement; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); }
+function isTyping() { const t = document.activeElement; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable); }
 // Enter belongs to whatever the user has focused (link, button) before it belongs to us.
 function isFocusedControl() { const t = document.activeElement; return !!t && (t.tagName === 'A' || t.tagName === 'BUTTON' || t.tagName === 'SUMMARY' || t.getAttribute('role') === 'button'); }
 // [9] -> /join. Set here rather than in the literal above on purpose: the literal's
