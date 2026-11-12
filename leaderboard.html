@@ -44,6 +44,15 @@
     .lb-table td { padding: 9px 10px; border-bottom: 1px solid var(--blue); }
     .lb-table tr:last-child td { border-bottom: 0; }
     .lb-table td.num, .lb-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .lb-find { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; margin-top: 22px; }
+    .lb-find-label { width: 100%; font-size: 0.68rem; letter-spacing: 0.08em; color: var(--dim); }
+    .lb-find-input { flex: 1 1 220px; min-width: 180px; max-width: 320px; min-height: 44px; padding: 0 12px; font-family: var(--mono); font-size: 0.8rem; background: var(--blue); color: var(--white); border: 2px solid var(--white); outline-offset: 2px; appearance: none; -webkit-appearance: none; border-radius: 0; }
+    .lb-find-input::placeholder { color: var(--dim-2); }
+    /* the native clear control is dark by default and all but invisible on blue */
+    .lb-find-input::-webkit-search-cancel-button { filter: invert(1); cursor: pointer; }
+    .lb-find-count { font-size: 0.72rem; color: var(--dim); margin: 8px 0 0; min-height: 1.1em; }
+    .lb-table tr.lb-last td { border-bottom: 0; }
+    .lb-table tbody tr.lb-hit td { background: var(--dim); }
     .lb-rank { color: var(--ink-muted); width: 42px; }
     .lb-rank.top { color: var(--blue); font-weight: 700; }
     .lb-player { font-weight: 700; }
@@ -102,6 +111,12 @@
       <button class="lb-tab" id="tab-cs2" role="tab" data-tab="cs2">[C] CS2 1v1 ARENA<small>points · all-time</small></button>
       <button class="lb-tab" id="tab-surf" role="tab" data-tab="surf">[S] CS2 SURF<small>points · all-time</small></button>
     </div>
+    <div class="lb-find">
+      <label class="lb-find-label" for="lb-find">FIND A PLAYER</label>
+      <input class="lb-find-input" id="lb-find" type="search" inputmode="search" autocomplete="off" spellcheck="false" placeholder="type a name" aria-describedby="lb-find-count" />
+      <button class="hold lb-find-share" id="lb-share" data-copy="" aria-label="Hold to copy a link to this board"><span>HOLD TO COPY LINK</span></button>
+    </div>
+    <p class="lb-find-count" id="lb-find-count" role="status" aria-live="polite"></p>
   </div>
 </section>
 

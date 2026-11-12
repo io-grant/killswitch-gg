@@ -7,9 +7,80 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function timeAgo(ts) { if (!ts) return '—'; const s = Math.max(0, Math.floor(Date.now() / 1000 - ts)); if (s < 60) return `${s}s ago`; if (s < 3600) return `${Math.floor(s / 60)}m ago`; if (s < 86400) return `${Math.floor(s / 3600)}h ago`; return `${Math.floor(s / 86400)}d ago`; }
 function fmtPlaytime(sec) { if (!sec) return '—'; const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60); return h ? `${h}h ${m}m` : `${m}m`; }
+const TABS = ['rust', 'cs2', 'surf'];
+let activeTab = 'rust';
 function showTab(name) {
-  ['rust', 'cs2', 'surf'].forEach(t => { $('view-' + t).hidden = t !== name; $('tab-' + t).classList.toggle('active', t === name); $('tab-' + t).setAttribute('aria-selected', t === name); });
-  if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
+  activeTab = name;
+  TABS.forEach(t => { $('view-' + t).hidden = t !== name; $('tab-' + t).classList.toggle('active', t === name); $('tab-' + t).setAttribute('aria-selected', t === name); });
+  applyFind();
+  syncURL();
+}
+
+// ── Find a player ───────────────────────────────────────────────────────────
+// A name filter over the board tables, mirrored into ?q= so the address bar is
+// always a shareable link to exactly what is on screen.
+//
+// The filter is a DOM pass over already-rendered rows rather than a filter on
+// the API payload. That way it works identically on all three boards (including
+// the surf records table, which is rendered by a different function), and it
+// re-applies after the 60s refresh by being called at the tail of each loader
+// instead of being threaded through every render path.
+//
+// Charts are deliberately NOT filtered: they are labelled "top 10" and a chart
+// of one bar says nothing.
+const BOARDS = {
+  rust: { tables: ['r-table'], content: 'r-content', error: 'r-error' },
+  cs2:  { tables: ['c-table'], content: 'c-content', error: 'c-error' },
+  surf: { tables: ['s-table', 's-records'], content: 's-content', error: 's-error' },
+};
+const boardLoaded = new Set();   // a board the visitor has not been shown yet is not "no match"
+let findQ = '';
+function applyFind() {
+  const board = BOARDS[activeTab] || { tables: [] };
+  const q = findQ.toLowerCase();
+  let shown = 0, total = 0, last = null;
+  board.tables.forEach(id => {
+    const el = $(id), tb = el && el.querySelector('tbody');
+    if (!tb) return;
+    tb.querySelectorAll('tr').forEach(tr => {
+      // Rows with no name cell are placeholders ("Nobody has finished their
+      // placement games yet") — a filter must never hide the reason a board is
+      // empty, so they are left alone and not counted.
+      const cells = tr.querySelectorAll('td.lb-player');
+      if (!cells.length) return;
+      total++;
+      const hit = !q || Array.from(cells).some(td => td.textContent.toLowerCase().includes(q));
+      tr.hidden = !hit;
+      tr.classList.toggle('lb-hit', !!q && hit);
+      tr.classList.remove('lb-last');
+      if (hit) { shown++; last = tr; }
+    });
+  });
+  // `tr:last-child` keeps its border when the real last row is hidden, so mark
+  // the last visible row instead.
+  if (q && last) last.classList.add('lb-last');
+  const out = $('lb-find-count');
+  if (!out) return;
+  // textContent, not innerHTML: findQ is whatever the visitor typed.
+  if (!q) out.textContent = '';
+  // Say nothing about a board that is not on screen. While it is still loading
+  // there is no answer yet, and when its API has failed the board's own error
+  // box already says so — repeating "no match" there would read as a claim
+  // about the player rather than about the outage.
+  else if (!boardLoaded.has(activeTab) || ($(board.error) && !$(board.error).hidden)) out.textContent = '';
+  // A board with no rows at all is the live state of Rust (stats reset
+  // every wipe). "No match for
+  // you on this board" would be a claim about the player; the truth is that
+  // there is nothing on the board to match against.
+  else if (!total || ($(board.content) && $(board.content).hidden)) out.textContent = 'this board is empty — nothing to find yet';
+  else if (shown) out.textContent = `${shown} of ${total} row${total === 1 ? '' : 's'} match "${findQ}"`;
+  else out.textContent = `no match for "${findQ}" on this board — try the other tabs`;
+}
+function syncURL() {
+  const path = location.pathname + (findQ ? '?q=' + encodeURIComponent(findQ) : '') + '#' + activeTab;
+  history.replaceState(null, '', path);
+  const btn = $('lb-share');
+  if (btn) btn.dataset.copy = location.origin + path;
 }
 function renderChart(svgId, wrapId, rows, valueKey, label, tipFn) {
   const top = rows.slice(0, 10), svg = $(svgId);
@@ -50,7 +121,8 @@ async function loadRust() {
       $('r-recent').innerHTML = (d.recent || []).map(k => `<div class="kill-row"><span class="kill-killer">${esc(k.killer)}</span><span>&gt;</span><span class="kill-victim">${esc(k.victim)}</span>${k.weapon ? `<span class="lb-weapon">[${esc(k.weapon)}]</span>` : ''}<span class="kill-time">${timeAgo(k.at)}</span></div>`).join('');
     }
     $('r-updated').textContent = `data cached 60s · fetched ${new Date().toLocaleTimeString()}`;
-  } catch (e) { $('r-error').hidden = false; $('r-empty').hidden = true; $('r-content').hidden = true; }
+    boardLoaded.add('rust'); applyFind();
+  } catch (e) { $('r-error').hidden = false; $('r-empty').hidden = true; $('r-content').hidden = true; boardLoaded.add('rust'); applyFind(); }
 }
 async function loadCS2() {
   try {
@@ -66,7 +138,8 @@ async function loadCS2() {
       $('c-weapons').innerHTML = wl.map(w => `<span>${esc(w.weapon)}<b>${w.kills}</b></span>`).join('');
     }
     $('c-updated').textContent = `data cached 60s · fetched ${new Date().toLocaleTimeString()}`;
-  } catch (e) { $('c-error').hidden = false; $('c-empty').hidden = true; $('c-content').hidden = true; }
+    boardLoaded.add('cs2'); applyFind();
+  } catch (e) { $('c-error').hidden = false; $('c-empty').hidden = true; $('c-content').hidden = true; boardLoaded.add('cs2'); applyFind(); }
 }
 // The surf map of the week is whatever the server is on: the map guard follows the rotation.
 // SharpTimer stores records under the bare map name (surf_aquaflow) while the server reports the
@@ -137,11 +210,20 @@ async function loadSurf() {
       $('s-recent').innerHTML = (d.recent || []).map(k => `<div class="kill-row"><span class="kill-killer">${esc(k.player)}</span><span>&gt;</span><span class="kill-victim">${esc(k.map)}</span><span class="lb-weapon">[${esc(k.time)}]</span><span class="kill-time">${timeAgo(k.at)}</span></div>`).join('');
     }
     $('s-updated').textContent = `data cached 60s · fetched ${new Date().toLocaleTimeString()}`;
-    renderMotw();
-  } catch (e) { surfFailed = true; $('s-error').hidden = false; $('s-empty').hidden = true; $('s-content').hidden = true; renderMotw(); }
+    boardLoaded.add('surf'); renderMotw(); applyFind();
+  } catch (e) { surfFailed = true; $('s-error').hidden = false; $('s-empty').hidden = true; $('s-content').hidden = true; boardLoaded.add('surf'); renderMotw(); applyFind(); }
 }
 document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
-showTab(['#cs2', '#surf'].includes(location.hash) ? location.hash.slice(1) : 'rust');
+const findInput = $('lb-find');
+if (findInput) {
+  findQ = new URLSearchParams(location.search).get('q') || '';
+  findInput.value = findQ;
+  const onFind = () => { findQ = findInput.value.trim(); applyFind(); syncURL(); };
+  findInput.addEventListener('input', onFind);
+  findInput.addEventListener('search', onFind);   // the native clear affordance on type=search
+  findInput.addEventListener('keydown', e => { if (e.key === 'Escape') { findInput.value = ''; onFind(); } });
+}
+showTab(TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'rust');
 
 loadRust(); loadCS2(); loadSurf(); loadSurfMap();
 setInterval(() => { loadRust(); loadCS2(); loadSurf(); loadSurfMap(); }, REFRESH_MS);
