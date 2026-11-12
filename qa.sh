@@ -26,7 +26,7 @@ code=$(curl -s -o /dev/null -w '%{http_code}' -m 20 "$BASE/definitely-not-a-page
 
 echo "=== 2. assets ==="
 for a in style.css app.js join.js img/og.png img/favicon.svg img/apple-touch-icon.png \
-         img/rust-banner-wide.png img/cs2-banner.png img/mc-banner.png img/rust-header.png img/mc-hero.svg \
+         img/rust-hero.webp img/cs2-banner.png img/mc-banner.png img/mc-hero.svg \
          img/surf-banner.png img/discord-icon.png; do
   read -r code type < <(curl -s -o /dev/null -w '%{http_code} %{content_type}' -m 20 "$BASE/$a")
   [ "$code" = 200 ] && ok "$a ($type)" || bad "$a ($code)"

@@ -126,7 +126,7 @@ code { font-family: var(--mono); }
 .server-card:last-child { border-right: 0; }
 @media (max-width: 960px) { .server-card { border-right: 0; border-bottom: 2px solid var(--blue); } .server-card:last-child { border-bottom: 0; } }
 .server-art { height: 150px; border-bottom: 2px solid var(--blue); background-size: cover; background-position: center; }
-.art-rust { background-image: url('img/rust-banner-wide.png'); }
+.art-rust { background-image: url('img/rust-hero.webp'); }
 .art-cs2  { background-image: url('img/cs2-banner.png'); }
 .art-mc   { background-image: url('img/mc-banner.png'); }
 .art-surf { background-image: url('img/surf-banner.png'); }
