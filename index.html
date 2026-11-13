@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>KILLSWITCH.GG</title>
-  <meta name="description" content="Rust weekly wipe. CS2 1v1 arena. CS2 Surf. Modded Minecraft. Player-run game servers." />
+  <meta name="description" content="CS2 Surf, with Surf Night every Friday at 8 PM CT. Also Rust weekly wipe, CS2 1v1 arena and modded Minecraft. Player-run game servers." />
   <meta property="og:title" content="KILLSWITCH.GG" />
-  <meta property="og:description" content="Rust. CS2 1v1. CS2 Surf. Modded Minecraft. One network." />
+  <meta property="og:description" content="CS2 Surf Night, Fridays 8 PM CT. Also Rust, CS2 1v1 and modded Minecraft. One network." />
   <meta property="og:type" content="website" />
   <meta property="og:image" content="https://killswitch-gg.pages.dev/img/og.png" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -24,7 +24,7 @@
   <script type="application/ld+json">
   {"@context":"https://schema.org","@type":"Organization","name":"KILLSWITCH.GG",
    "url":"https://killswitch-gg.pages.dev/","logo":"https://killswitch-gg.pages.dev/img/apple-touch-icon.png",
-   "description":"Player-run game servers: Rust weekly wipe, CS2 1v1 arena, CS2 Surf, modded Minecraft.",
+   "description":"Player-run game servers: CS2 Surf, Rust weekly wipe, CS2 1v1 arena, modded Minecraft.",
    "sameAs":["https://discord.gg/Hp8sRPVgkP"],
    "parentOrganization":{"@type":"Organization","name":"8dot Media","url":"https://8dotmedia.com"},
    "contactPoint":{"@type":"ContactPoint","contactType":"community","email":"hello@8dotmedia.com"}}
@@ -63,17 +63,17 @@
     <div>
       <p class="hero-eyebrow">KILLSWITCH.GG · rev. 2026-11</p>
       <h1>Press<br>any key.</h1>
-      <p class="hero-sub">The Killswitch network.<br>Rust. CS2 1v1. Modded Minecraft.</p>
+      <p class="hero-sub">CS2 Surf. Every run timed, every map ranked.<br>Surf Night is every Friday, 8 PM CT.<br><span class="hero-also">Also on the network: Rust, CS2 1v1, modded Minecraft.</span></p>
       <div class="hero-ctas">
-        <a href="/join" class="btn-primary">[9] Join a server</a>
+        <a href="/join" class="btn-primary">[9] Join surf</a>
         <a href="#servers" class="btn-outline">[1] View servers</a>
         <a href="#events" class="btn-outline">[4] Next wipe</a>
       </div>
       <div class="boot" aria-hidden="true">
+        <div id="boot-surf">&gt; surf ......... ?</div>
         <div id="boot-rust">&gt; rust ......... ?</div>
         <div id="boot-cs2">&gt; cs2 .......... ?</div>
         <div id="boot-mc">&gt; minecraft .... ?</div>
-        <div id="boot-surf">&gt; surf ......... ?</div>
         <div>&gt; ready. type <b>/</b> for terminal <span class="cursor"></span></div>
       </div>
     </div>
@@ -81,6 +81,10 @@
       <div class="status-widget" id="hero-widget">
         <div class="status-widget-header"><span class="pulse-dot"></span><span id="hw-head">LIVE STATUS · REFRESH 60s</span></div>
         <div class="status-rows" aria-live="polite">
+          <div class="status-row">
+            <span class="s-dot" id="hw-surf-dot"></span><span class="s-name">CS2 SURF</span>
+            <span class="s-players" id="hw-surf">— / 32</span><span class="s-addr">surf.superfucked.xyz:27016</span>
+          </div>
           <div class="status-row">
             <span class="s-dot" id="hw-rust-dot"></span><span class="s-name">RUST</span>
             <span class="s-players" id="hw-rust">— / 69</span><span class="s-addr">rust.superfucked.xyz:28015</span>
@@ -93,12 +97,20 @@
             <span class="s-dot" id="hw-mc-dot"></span><span class="s-name">MINECRAFT</span>
             <span class="s-players" id="hw-mc">— / 20</span><span class="s-addr">superfucked.xyz</span>
           </div>
-          <div class="status-row">
-            <span class="s-dot" id="hw-surf-dot"></span><span class="s-name">CS2 SURF</span>
-            <span class="s-players" id="hw-surf">— / 32</span><span class="s-addr">surf.superfucked.xyz:27016</span>
-          </div>
         </div>
         <div class="hw-note" id="hw-note" role="status" hidden></div>
+      </div>
+      <div class="wipe-countdown surf-night" id="surf-night">
+        <span class="wipe-label">NEXT SURF NIGHT &middot; FRIDAYS 8 PM CT<span id="sn-first"> &middot; FIRST OFFICIAL NIGHT FRI NOV 20</span></span>
+        <div class="countdown-timer" id="sn-timer">
+          <div class="countdown-unit"><span id="sn-days">--</span><small>DAYS</small></div>
+          <div class="countdown-sep">:</div>
+          <div class="countdown-unit"><span id="sn-hours">--</span><small>HRS</small></div>
+          <div class="countdown-sep">:</div>
+          <div class="countdown-unit"><span id="sn-mins">--</span><small>MIN</small></div>
+          <div class="countdown-sep">:</div>
+          <div class="countdown-unit"><span id="sn-secs">--</span><small>SEC</small></div>
+        </div>
       </div>
       <div class="wipe-countdown" id="wipe-countdown">
         <span class="wipe-label">NEXT RUST WIPE</span>
@@ -122,6 +134,23 @@
     <p class="sec-num">SECTION 1 OF 6</p>
     <h2 class="sec-title">Servers</h2>
     <p class="sec-sub">Hold a button to copy the connect string. Or use <a href="/join">[9] Join</a> to launch straight from Steam.</p>
+    <div class="surf-lead" id="surf-lead">
+      <div class="surf-lead-copy">
+        <p class="surf-lead-tag">&gt; surf night &middot; every friday &middot; 8 PM CT</p>
+        <h3 class="surf-lead-title">CS2 Surf</h3>
+        <p>Timed surf. Every run is ranked against the map record. Rust, CS2 1v1 and Minecraft are below.</p>
+        <div class="surf-lead-ctas">
+          <a href="/join" class="btn-primary">[9] Join surf</a>
+          <a href="/leaderboard#surf" class="btn-outline">Surf board &rarr;</a>
+        </div>
+      </div>
+      <div class="surf-board" id="surf-board" aria-live="polite">
+        <div class="surf-board-head"><span id="sb-title">SURF BOARD</span><span id="sb-stamp"></span></div>
+        <div class="surf-board-body" id="sb-body"><p class="sb-msg">&gt; records load from the ranking API.</p></div>
+        <p class="sb-foot" id="sb-foot"></p>
+      </div>
+    </div>
+
     <div class="server-grid">
 
       <div class="server-card">
@@ -372,5 +401,6 @@
   <form class="term-form" id="term-form" autocomplete="off"><span>&gt;</span><input id="term-in" type="text" spellcheck="false" aria-label="Command" /></form>
 </div>
 <script src="app.js"></script>
+<script src="surfboard.js"></script>
 </body>
 </html>
