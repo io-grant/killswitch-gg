@@ -25,7 +25,7 @@ code=$(curl -s -o /dev/null -w '%{http_code}' -m 20 "$BASE/definitely-not-a-page
 [ "$code" = 404 ] && ok "unknown path returns 404" || bad "unknown path returns $code (want 404)"
 
 echo "=== 2. assets ==="
-for a in style.css app.js join.js img/og.png img/favicon.svg img/apple-touch-icon.png \
+for a in style.css app.js join.js surfboard.js img/og.png img/favicon.svg img/apple-touch-icon.png \
          img/rust-hero.webp img/cs2-banner.png img/mc-banner.png img/mc-hero.svg \
          img/surf-banner.png img/discord-icon.png; do
   read -r code type < <(curl -s -o /dev/null -w '%{http_code} %{content_type}' -m 20 "$BASE/$a")
@@ -175,6 +175,33 @@ if grep -qF '[9] Join' "$TMP/join-home.html"; then
 else
   ok "no [9] CTA on the homepage yet (nothing to keep)"
 fi
+
+echo "=== 6c. surf leads, and the other three servers stay ==="
+# Grant, 2026-11-13: surf is the flagship, "i dont want to give up on them at all" about the rest.
+# So: surf first on /join, Surf Night on the homepage, and nothing dropped or mis-ported.
+first=$(grep -o 'id="jn-card-[a-z0-9]*"' "$TMP/join.html" | head -1)
+[ "$first" = 'id="jn-card-surf"' ] && ok "/join lists CS2 Surf first" || bad "/join first card is $first (want jn-card-surf)"
+for id in jn-card-rust jn-card-cs2 jn-card-mc; do
+  grep -qF "id=\"$id\"" "$TMP/join.html" && ok "/join still carries $id" || bad "/join lost $id"
+done
+# Rust: connect :28015, query :27017 (DOT-137). The query port is never a connect target.
+grep -qE 'rust\.superfucked\.xyz:27017' "$TMP/join.html" "$TMP/join-home.html" \
+  && bad "a page offers the Rust QUERY port 27017 as a connect target" || ok "Rust connect lines never use the query port"
+grep -qE 'Surf Night' "$TMP/join-home.html" && ok "homepage names Surf Night" || bad "homepage does not name Surf Night"
+grep -q 'id="surf-board"' "$TMP/join-home.html" && ok "homepage ships the surf board" || bad "homepage has no surf board"
+grep -q '<script src="surfboard.js">' "$TMP/join-home.html" && ok "homepage loads surfboard.js" || bad "homepage does not load surfboard.js"
+# All four servers still appear in both description fields (DOT-205): a 3-of-4 list is the regression.
+for f in 'name="description"' 'property="og:description"'; do
+  line=$(grep -m1 -F "$f" "$TMP/join-home.html")
+  for w in Surf Rust '1v1' Minecraft; do
+    printf '%s' "$line" | grep -qF "$w" && ok "homepage $f names $w" || bad "homepage $f drops $w"
+  done
+done
+# Surf's own board must never imply a ladder it does not have; the logic lives in surfboard.js.
+curl -s -m 20 "$BASE/surfboard.js" -o "$TMP/surfboard.js"
+grep -q 'LIVE_MIN_RANKED' "$TMP/surfboard.js" && ok "surfboard.js carries the thin-data guard" || bad "surfboard.js has no thin-data guard"
+grep -qE '[0-9]{1,3}(\.[0-9]{1,3}){3}' "$TMP/surfboard.js" \
+  && bad "surfboard.js contains an IP-shaped string" || ok "surfboard.js contains no IP"
 
 echo "=== 7. accessibility / meta basics ==="
 for f in r-home r-status r-lb r-join; do
