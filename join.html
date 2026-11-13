@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Join — KILLSWITCH.GG</title>
-  <meta name="description" content="One tap to join the KILLSWITCH.GG servers: Rust, CS2 1v1 Arena, CS2 Surf and modded Minecraft. Steam launch buttons, connect lines to copy, and live status for each server." />
+  <meta name="description" content="One tap to join the KILLSWITCH.GG servers: CS2 Surf first, then Rust, CS2 1v1 Arena and modded Minecraft. Steam launch buttons, connect lines to copy, and live status for each server." />
   <meta property="og:title" content="KILLSWITCH.GG — Join" />
-  <meta property="og:description" content="One tap. Steam opens the game and connects. Rust, CS2 1v1, CS2 Surf, Minecraft." />
+  <meta property="og:description" content="One tap. Steam opens the game and connects. CS2 Surf, Rust, CS2 1v1, Minecraft." />
   <meta property="og:type" content="website" />
   <meta property="og:image" content="https://killswitch-gg.pages.dev/img/og.png" />
   <meta name="theme-color" content="#0000AA" />
@@ -44,6 +44,8 @@
     }
     .jn-lead { border: 2px solid var(--blue); padding: 14px 16px; margin: 0 0 24px; font-size: 0.82rem; }
     .jn-lead b { font-weight: 700; }
+    .jn-flag { border-left: 6px solid var(--blue); }
+    .jn-night { font-size: 0.78rem; color: var(--ink-muted); margin: 0; }
     .jn-note { font-size: 0.78rem; color: var(--ink-muted); margin: 18px 0 0; }
     .jn-legend { margin-top: 22px; font-size: 0.85rem; color: var(--ink-muted); max-width: 720px; }
     .jn-legend a { color: inherit; }
@@ -94,6 +96,23 @@
       Hold the HOLD TO COPY button under a connect line, then paste it into the game console there.</p>
 
     <div class="jn-grid" id="jn-grid">
+
+      <!-- CS2 Surf is the flagship, so it is the first card. Its 1.4 is its name in the manual, not its place in the list. -->
+      <div class="jn-card jn-flag" id="jn-card-surf">
+        <p class="jn-night">&gt; surf night &middot; every friday &middot; 8 PM CT</p>
+        <div class="server-header">
+          <h3 class="server-title">1.4 CS2 Surf</h3>
+          <span class="status-badge" id="jn-badge-surf">CHECKING</span>
+        </div>
+        <div class="server-players" id="jn-players-surf">&mdash; / 32 players</div>
+        <p class="jn-meta" id="jn-meta-surf">25 maps &middot; tiers 1&ndash;3.</p>
+        <a class="btn-primary jn-go" href="steam://connect/surf.superfucked.xyz:27016">LAUNCH CS2 SURF</a>
+        <div class="server-ip-row">
+          <code class="server-ip">connect surf.superfucked.xyz:27016</code>
+          <button type="button" class="hold" data-copy="connect surf.superfucked.xyz:27016"><span>HOLD TO COPY</span></button>
+        </div>
+        <p class="server-hint">Maps download on join. The port matters here &mdash; keep the <code>:27016</code>.</p>
+      </div>
 
       <!--
         Rust uses steam://run/252490//+connect, not steam://connect/.
@@ -146,21 +165,6 @@
           <button type="button" class="hold" data-copy="superfucked.xyz"><span>HOLD TO COPY</span></button>
         </div>
         <p class="server-hint">Not on Steam. Install the pack, then Multiplayer &rarr; Add Server &rarr; paste. No port needed.</p>
-      </div>
-
-      <div class="jn-card" id="jn-card-surf">
-        <div class="server-header">
-          <h3 class="server-title">1.4 CS2 Surf</h3>
-          <span class="status-badge" id="jn-badge-surf">CHECKING</span>
-        </div>
-        <div class="server-players" id="jn-players-surf">&mdash; / 32 players</div>
-        <p class="jn-meta" id="jn-meta-surf">25 maps &middot; tiers 1&ndash;3.</p>
-        <a class="btn-primary jn-go" href="steam://connect/surf.superfucked.xyz:27016">LAUNCH CS2 SURF</a>
-        <div class="server-ip-row">
-          <code class="server-ip">connect surf.superfucked.xyz:27016</code>
-          <button type="button" class="hold" data-copy="connect surf.superfucked.xyz:27016"><span>HOLD TO COPY</span></button>
-        </div>
-        <p class="server-hint">Maps download on join. The port matters here &mdash; keep the <code>:27016</code>.</p>
       </div>
 
     </div>
