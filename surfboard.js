@@ -41,7 +41,7 @@
     }
     if (state === 'empty') {
       title.textContent = 'SURF BOARD';
-      body.append(msg('> no finishes recorded yet. Finish any map and its record is yours.'));
+      body.append(msg('> no times recorded yet. Finish any map and its record is yours.'));
       return state;
     }
     const ranked = rankedOf(d);
