@@ -32,6 +32,28 @@ for a in style.css app.js join.js surfboard.js img/og.png img/favicon.svg img/ap
   [ "$code" = 200 ] && ok "$a ($type)" || bad "$a ($code)"
 done
 
+echo "=== 2b. share card (og.png) and the drift class ==="
+# og.png is the link preview on every page. It is baked pixels, so what it says cannot be
+# grepped: the rule is that its master (src-art/og.svg) is rects only and the text around it
+# carries no baked-in count. "3 SERVERS" on the card while the network had 4 is how this bit us.
+curl -s -m 20 "$BASE/img/og.png" -o "$TMP/og.png"
+dim=$(head -c 24 "$TMP/og.png" | od -An -tu1 -j16 -N8 | awk '{print ($1*16777216+$2*65536+$3*256+$4) "x" ($5*16777216+$6*65536+$7*256+$8)}')
+[ "$dim" = 1200x630 ] && ok "og.png is 1200x630" || bad "og.png is $dim (want 1200x630)"
+# A numeral directly counting servers/maps/mods/players/arenas/tiers, "Always on", "1.5x".
+DRIFT='(^|[^A-Za-z0-9])[0-9]+ ?(servers?|maps?|mods?|players?|arenas?|tiers?)\b|always[ -]on|1\.5x'
+SRC="$(cd "$(dirname "$0")" && pwd)/src-art"
+if [ -d "$SRC" ]; then
+  grep -qE '<(text|image|path)[ />]' "$SRC/og.svg" && bad "src-art/og.svg has text/path/image (master must be rects only)" || ok "src-art/og.svg is rects only"
+  if grep -ihE "$DRIFT" "$SRC"/*.svg | grep -q .; then bad "src-art/*.svg carries a baked count / 'Always on' string"; else ok "src-art/*.svg carry no baked count / 'Always on' string"; fi
+fi
+for page in "" status leaderboard events appeal join; do
+  curl -s -m 20 "$BASE/$page" -o "$TMP/m.html"
+  # only the meta fields a link preview shows; slot caps like "/ 32 players" in the body are runtime facts
+  if grep -iE '<meta [^>]*(name="description"|property="og:(title|description)"|name="twitter:)' "$TMP/m.html" | grep -iE "$DRIFT" | grep -q .; then
+    bad "[/$page] a preview meta field carries a count / 'Always on' string"
+  else ok "[/$page] preview meta fields carry no count / 'Always on' string"; fi
+done
+
 # The second grep drops ANY url with a scheme, not just http/mailto. The site ships
 # steam://connect/... launch links; curl-ing those as relative paths returns 404 and
 # reads as a broken internal link when nothing is broken.
