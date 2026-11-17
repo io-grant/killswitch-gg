@@ -1,6 +1,14 @@
 #!/usr/bin/env bash
 # KILLSWITCH.GG site QA sweep
 BASE="${1:-https://killswitch-gg.pages.dev}"
+# Two hosts: the site (killswitch-gg.pages.dev) and the status API (status.superfucked.xyz).
+# superfucked.xyz itself is a noindex holding page. Every check line names the host it hit.
+SITE_HOST="${BASE#*://}"; SITE_HOST="${SITE_HOST%%/*}"
+API_HOST="status.superfucked.xyz"
+HOST="$SITE_HOST"
+# The number of game servers the site is written for. A live status API with a different
+# number of servers fails section 5, so a fifth server breaks the build instead of shipping a lie.
+EXPECTED_SERVERS=4
 # A private temp dir per run. This was a hardcoded path under one session's
 # scratchpad, which meant a run as root left 0700 root-owned chromium profiles
 # behind that no later run could clear - every render then wrote an empty file
@@ -8,8 +16,9 @@ BASE="${1:-https://killswitch-gg.pages.dev}"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 PASS=0; FAIL=0
-ok(){ printf '  ok   %s\n' "$1"; PASS=$((PASS+1)); }
-bad(){ printf '  FAIL %s\n' "$1"; FAIL=$((FAIL+1)); }
+ok(){ printf '  ok   [%s] %s\n' "$HOST" "$1"; PASS=$((PASS+1)); }
+bad(){ printf '  FAIL [%s] %s\n' "$HOST" "$1"; FAIL=$((FAIL+1)); }
+echo "HOST: site=$SITE_HOST api=$API_HOST (superfucked.xyz is the noindex holding page and is not tested)"
 
 echo "=== 1. routes ==="
 # Ranked is HELD by Grant (2026-11-11), so no held path is in this 200 list. They are
@@ -78,16 +87,17 @@ echo "=== 4. external links ==="
 curl -s -m 20 "$BASE/" -o "$TMP/home.html"
 grep -oE 'https?://[^"]+' "$TMP/home.html" | grep -vE 'killswitch-gg|fonts\.(googleapis|gstatic)|schema.org' | sort -u | while read -r u; do
   code=$(curl -sLI -o /dev/null -w '%{http_code}' -m 25 "$u")
-  case "$code" in 200|30*) echo "  ok   $u ($code)";; *) echo "  WARN $u ($code)";; esac
+  case "$code" in 200|30*) echo "  ok   [$u] ($code)";; *) echo "  WARN [$u] ($code)";; esac
 done
 
 echo "=== 5. APIs ==="
+HOST="$API_HOST"
 for ep in api/status api/leaderboard api/cs2/leaderboard api/surf/leaderboard api/events api/map health; do
   code=$(curl -s -o "$TMP/api.json" -w '%{http_code}' -m 25 "https://status.superfucked.xyz/$ep")
   cors=$(curl -sI -m 15 "https://status.superfucked.xyz/$ep" | grep -ci 'access-control-allow-origin' || true)
   if [ "$code" = 200 ]; then ok "$ep (200, CORS hdr: $cors)"; else bad "$ep ($code)"; fi
 done
-python3 - "$TMP" <<'PY'
+python3 - "$TMP" <<'PY' | sed -E "s/^  (ok  |FAIL) /  \\1 [$API_HOST] /"
 import json, sys, urllib.request
 base = "https://status.superfucked.xyz"
 # Cloudflare 403s the default Python-urllib user agent. That 403 used to raise on
@@ -117,6 +127,12 @@ surf = get("/api/surf/leaderboard")
 # and is the farming hole the in-game points design was warned about.
 print(f"  {'ok  ' if len({r['map'] for r in surf['records']}) == len(surf['records']) else 'FAIL'} surf records are one row per map ({len(surf['records'])})")
 PY
+# Server count: the live status API's key count against EXPECTED_SERVERS (top of this file).
+live_servers=$(curl -s -m 25 -A "Mozilla/5.0 killswitch-qa/1.0" "https://$API_HOST/api/status" \
+  | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))' 2>/dev/null || echo unavailable)
+[ "$live_servers" = "$EXPECTED_SERVERS" ] && ok "api/status lists $live_servers servers (EXPECTED_SERVERS=$EXPECTED_SERVERS)" \
+  || bad "api/status lists $live_servers servers but EXPECTED_SERVERS=$EXPECTED_SERVERS - update the constant and re-read every count on the site"
+HOST="$SITE_HOST"
 
 echo "=== 6. rendered DOM (JS actually ran) ==="
 render(){ timeout 90 chromium --headless=new --no-sandbox --disable-gpu --user-data-dir="$TMP/cr-$2" --virtual-time-budget=12000 --dump-dom "$1" 2>/dev/null; }
