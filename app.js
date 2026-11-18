@@ -33,34 +33,6 @@ function updateCountdown() {
 }
 if (document.getElementById('cd-days')) { updateCountdown(); setInterval(updateCountdown, 1000); }
 
-// ── Surf Night: Friday 20:00 America/Chicago, first official night Fri 2026-11-20 ──
-// Today (2026-11-13) is a Friday and is NOT a surf night, so the countdown is floored at the first night.
-const SURF_NIGHT_FIRST = Date.UTC(2026, 10, 21, 2, 0, 0);   // Fri 2026-11-20 20:00 CST = 2026-11-21 02:00Z
-function nextSurfNight(from = new Date()) {
-  for (let i = 0; i < 9; i++) {
-    const probe = new Date(from.getTime() + i * 86400000);
-    const off = chicagoOffsetMinutes(probe);
-    const local = new Date(probe.getTime() + off * 60000);
-    if (local.getUTCDay() !== 5) continue;
-    const t = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate(), 20, 0, 0) - off * 60000;
-    if (t > from.getTime()) return new Date(Math.max(t, SURF_NIGHT_FIRST));
-  }
-  return null;
-}
-function updateSurfNight() {
-  const target = nextSurfNight();
-  const diff = target ? target.getTime() - Date.now() : 0;
-  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v).padStart(2, '0'); };
-  const first = document.getElementById('sn-first');
-  if (first) first.hidden = Date.now() >= SURF_NIGHT_FIRST;
-  if (diff <= 0) { ['sn-days', 'sn-hours', 'sn-mins', 'sn-secs'].forEach(id => set(id, 0)); return; }
-  set('sn-days', Math.floor(diff / 86400000));
-  set('sn-hours', Math.floor((diff % 86400000) / 3600000));
-  set('sn-mins', Math.floor((diff % 3600000) / 60000));
-  set('sn-secs', Math.floor((diff % 60000) / 1000));
-}
-if (document.getElementById('sn-days')) { updateSurfNight(); setInterval(updateSurfNight, 1000); }
-
 // ── Wipe event cards ───────────────────────────────────────────────────────
 function generateEventCards() {
   const container = document.getElementById('event-list');

@@ -225,7 +225,8 @@ done
 # Rust: connect :28015, query :27017 (DOT-137). The query port is never a connect target.
 grep -qE 'rust\.superfucked\.xyz:27017' "$TMP/join.html" "$TMP/join-home.html" \
   && bad "a page offers the Rust QUERY port 27017 as a connect target" || ok "Rust connect lines never use the query port"
-grep -qE 'Surf Night' "$TMP/join-home.html" && ok "homepage names Surf Night" || bad "homepage does not name Surf Night"
+# Surf Night copy is HELD (Grant, 2026-11-18: deploy the site without it until he announces it).
+grep -qiE 'surf ?night' "$TMP/join-home.html" && bad "homepage names Surf Night (held until Grant announces it)" || ok "homepage holds Surf Night copy"
 grep -q 'id="surf-board"' "$TMP/join-home.html" && ok "homepage ships the surf board" || bad "homepage has no surf board"
 grep -q '<script src="surfboard.js">' "$TMP/join-home.html" && ok "homepage loads surfboard.js" || bad "homepage does not load surfboard.js"
 # All four servers still appear in both description fields (DOT-205): a 3-of-4 list is the regression.
