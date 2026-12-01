@@ -8,6 +8,13 @@
 # Needs CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in the environment.
 # Never ships: .git, deploy.sh, src-art/ (SVG masters), README, qa.sh.
 #
+#   PREVIEW=<name> ./deploy.sh                → preview deploy to
+#                                               https://<name>.killswitch-gg.pages.dev
+#                                               (any branch; production is untouched)
+#
+# Production deploys only from main (K1, 2026-12-01). Since K1, main IS the live
+# tree; the old "deploy from live/surf-*" branches are history.
+#
 # Escape hatches, both off by default:
 #   ALLOW_DIRTY=1     deploy a working tree that does not match HEAD
 #   RANKED_LAUNCH=1   Grant has launched Ranked: ship the held bundle (see below)
@@ -18,7 +25,7 @@ cd "$(dirname "$0")"
 # HELD by Grant (shared/TOOLS.append.md L107): /ranked, /ranked.html, /bot,
 # /manual, the Ranked PDF and the two ranked images 404 ON PURPOSE, and the Sea
 # of Thieves tab is not on /leaderboard. The live site deploys from a
-# deliberately reduced tree, NOT from main. Grant decides when Ranked launches.
+# reduced tree; since K1 (2026-12-01) that tree is main. Grant decides when Ranked launches.
 # Verified against the live site 2026-11-11 03:30Z: all seven paths 404 (raw, no
 # redirect), id="tab-sot" absent from /leaderboard, and no live file references
 # any held path.
@@ -49,9 +56,7 @@ done
 # This script ships the working DIRECTORY (tar .), not the commit, and passes
 # --commit-dirty=true, so it will publish a tree that does not match the commit
 # and say nothing. The dirty-tree refusal below closes that.
-# There is deliberately NO "HEAD must equal origin/main" check: the deploy tree
-# is intentionally not main, so such a check would refuse every legitimate
-# deploy and report the hold as the error.
+# Production must be on main (checked below); PREVIEW=<name> may deploy any branch.
 IN_GIT=0
 if git rev-parse --git-dir >/dev/null 2>&1; then
   IN_GIT=1
@@ -63,8 +68,15 @@ if git rev-parse --git-dir >/dev/null 2>&1; then
       echo "Commit, stash or restore these, or re-run with ALLOW_DIRTY=1."; } >&2
     exit 1
   fi
+  BR="$(git rev-parse --abbrev-ref HEAD)"
+  [ "${PREVIEW:-}" = main ] && { echo "PREVIEW=main is production; use another name." >&2; exit 1; }
+  if [ -z "${PREVIEW:-}" ] && [ "$BR" != main ]; then
+    { echo "refusing to deploy: production deploys only from main (you are on $BR)."
+      echo "For a preview: PREVIEW=<name> ./deploy.sh"; } >&2
+    exit 1
+  fi
   echo "deploying $(git rev-parse --short HEAD) — $(git log -1 --format=%s)"
-  echo "  branch $(git rev-parse --abbrev-ref HEAD) — not compared to origin/main on purpose"
+  echo "  branch $BR${PREVIEW:+ → preview '$PREVIEW'}"
 else
   echo "warning: not a git checkout; shipping this directory as-is" >&2
 fi
@@ -160,4 +172,4 @@ fi
 
 echo "shipping $(find "$OUT" -type f | wc -l) files"
 npx --yes wrangler@3 pages deploy "$OUT" \
-  --project-name killswitch-gg --branch main --commit-dirty=true
+  --project-name killswitch-gg --branch "${PREVIEW:-main}" --commit-dirty=true
