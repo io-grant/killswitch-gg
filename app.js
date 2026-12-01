@@ -1,4 +1,4 @@
-// KILLSWITCH.GG — site script (Error-Screen Blue identity)
+// KILLSWITCH — site script (Error-Screen Blue identity)
 const STATUS_API = 'https://status.superfucked.xyz/api/status';
 const SLOTS = { rust: 69, cs2: 16, surf: 32, mc: 20 };
 
@@ -98,7 +98,7 @@ function applyStatus(data) {
   // the "last updated" line belongs to setStatusState — the one place that knows how old this is
   window.__status = st;
   const tab = k => st[k].players === null ? '—' : `${st[k].players}/${st[k].max}`;
-  document.title = `KILLSWITCH.GG · ${tab('rust')} · ${tab('cs2')} · ${tab('surf')} · ${tab('mc')}`;
+  document.title = `KILLSWITCH · ${tab('rust')} · ${tab('cs2')} · ${tab('surf')} · ${tab('mc')}`;
 }
 // A payload is only usable if at least one server block is an object. A 200 with
 // an error string in it must count as a failure, not as "every server offline".
@@ -118,7 +118,7 @@ function setNote(t) { const el = document.getElementById('hw-note'); if (!el) re
 // which is not the same claim as OFFLINE.
 function paintUnknown() {
   STATUS_ROWS.forEach(([key, name, max]) => paintServer(key, name, undefined, max));
-  document.title = 'KILLSWITCH.GG';
+  document.title = 'KILLSWITCH';
 }
 let statusData = null, statusAt = 0, statusState = 'init', statusInFlight = false;
 function paintAge() {

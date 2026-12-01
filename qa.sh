@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# KILLSWITCH.GG site QA sweep
+# KILLSWITCH site QA sweep
 BASE="${1:-https://killswitch-gg.pages.dev}"
 # Two hosts: the site (killswitch-gg.pages.dev) and the status API (status.superfucked.xyz).
 # superfucked.xyz itself is a noindex holding page. Every check line names the host it hit.

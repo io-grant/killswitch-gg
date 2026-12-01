@@ -1,4 +1,4 @@
-// KILLSWITCH.GG — /join: live status beside each connect button.
+// KILLSWITCH — /join: live status beside each connect button.
 //
 // This polls the status API itself rather than reading the ids app.js already paints
 // (st-rust-badge, st-rust-players, …): those belong to the homepage status table, and

@@ -1,4 +1,4 @@
-// KILLSWITCH.GG - homepage surf board.
+// KILLSWITCH - homepage surf board.
 //
 // The board says only what /api/surf/leaderboard says, and says how old it is. With
 // five finishers and the newest months old, a ranked table would read as a live
